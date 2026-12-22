@@ -1876,7 +1876,7 @@
     <value>Impressora adiciona dígito verificador</value>
   </data>
   <data name="Prop.PrinterCheckDigit.Tip" xml:space="preserve">
-    <value>Parâmetro de dígito verificador do ^B2. A prévia não o desenha, então o símbolo imprime um pouco mais largo.</value>
+    <value>Parâmetro de dígito verificador do ^B2 e do ^BC. A prévia não o desenha, então o símbolo pode sair mais largo.</value>
   </data>
   <data name="Prop.QrMagnification" xml:space="preserve">
     <value>Ampliação (1-10)</value>

@@ -1876,7 +1876,7 @@
     <value>La impresora añade dígito de control</value>
   </data>
   <data name="Prop.PrinterCheckDigit.Tip" xml:space="preserve">
-    <value>Parámetro de dígito de control de ^B2. La vista previa no lo dibuja, por lo que el símbolo imprime más ancho.</value>
+    <value>Parámetro de dígito de control de ^B2 y ^BC. La vista previa no lo dibuja, por lo que el símbolo puede salir más ancho.</value>
   </data>
   <data name="Prop.QrMagnification" xml:space="preserve">
     <value>Ampliación (1-10)</value>

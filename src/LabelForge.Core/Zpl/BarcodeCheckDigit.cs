@@ -105,6 +105,14 @@ public static class BarcodeCheckDigit
     {
         ArgumentNullException.ThrowIfNull(element);
 
+        // Before the digits test: the data is usually a marker or opens with a subset
+        // code, and the request changes what scans whatever the value turns out to be.
+        if (element is { Symbology: BarcodeSymbology.Code128, AddCheckDigit: true })
+        {
+            return "This label asks the printer to add a Mod 10 digit (^BC...,Y), so it may "
+                   + "scan with one digit more. The preview cannot draw it.";
+        }
+
         string data = element.Data ?? string.Empty;
         if (!IsPlainDigits(data))
         {

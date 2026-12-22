@@ -71,7 +71,7 @@ public static class LabelSchema
         ["ModuleWidthDots"] = "Narrow bar/module width in printer dots (1-10, ^BY).",
         ["WideBarRatio"] = "Wide-to-narrow bar ratio (2.0-3.0) for Code39 and Interleaved2of5.",
         ["PrintInterpretationLine"] = "True to print the human-readable digits beneath the barcode.",
-        ["AddCheckDigit"] = "For Interleaved2of5 (^B2), true asks the printer to compute Mod 10.",
+        ["AddCheckDigit"] = "For Interleaved2of5 (^B2) and Code128 (^BC), true asks the printer to add a Mod 10 digit.",
 
         // QrCodeElement
         ["Magnification"] = "QR module magnification factor (1-10 dots per module).",

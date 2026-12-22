@@ -321,7 +321,7 @@
                     <NumericUpDown Value="{Binding Ratio}" Minimum="2" Maximum="3"
                                    Increment="0.1" FormatString="0.0" />
                 </StackPanel>
-                <CheckBox Content="{loc:T Prop.PrinterCheckDigit}" IsVisible="{Binding IsInterleaved}"
+                <CheckBox Content="{loc:T Prop.PrinterCheckDigit}" IsVisible="{Binding ShowsPrinterCheckDigit}"
                           IsChecked="{Binding AddCheckDigit}" Margin="0,4,0,0"
                           ToolTip.Tip="{loc:T Prop.PrinterCheckDigit.Tip}" />
                 <CheckBox Content="{loc:T Prop.InterpretationLine}"

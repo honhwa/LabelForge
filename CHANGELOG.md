@@ -20,6 +20,13 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-21.
   saved, with its original bytes instead of being converted to UTF-8.
 - Accents coming from a CSV are escaped for the code page the label declares.
 
+### Barcodes in existing labels
+
+- Importing a Code 128 that asks the printer for an extra Mod 10 digit
+  (`^BC...,Y`) keeps the request. It used to be dropped without a warning, which
+  could change the number a scanner reads. Properties shows the option and says
+  the preview cannot draw the digit.
+
 ### Accents in existing labels
 
 - Importing a label that states no `^CI` keeps the printer's code page 850

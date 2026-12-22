@@ -594,7 +594,8 @@ public sealed class ZplGenerator : IElementVisitor
 
         string command = element.Symbology switch
         {
-            BarcodeSymbology.Code128 => $"^BC{o},{element.HeightDots},{print},N,N",
+            BarcodeSymbology.Code128 =>
+                $"^BC{o},{element.HeightDots},{print},N,{(element.AddCheckDigit ? "Y" : "N")}",
             BarcodeSymbology.Code39 => $"^B3{o},N,{element.HeightDots},{print},N",
             BarcodeSymbology.Ean13 => $"^BE{o},{element.HeightDots},{print},N",
             BarcodeSymbology.UpcA => $"^BU{o},{element.HeightDots},{print},N,Y",

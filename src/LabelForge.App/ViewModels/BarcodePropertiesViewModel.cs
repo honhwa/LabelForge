@@ -26,14 +26,25 @@ public sealed partial class BarcodePropertiesViewModel : ElementPropertiesViewMo
         get => _barcode.Symbology;
         set
         {
-            Edit(_barcode.Symbology, value, v => _barcode.Symbology = v);
+            // The check-digit request belongs to the command it was made on.
+            Edit(_barcode.Symbology, value, v =>
+            {
+                _barcode.Symbology = v;
+                _barcode.AddCheckDigit = false;
+            });
             OnPropertyChanged(nameof(UsesRatio));
-            OnPropertyChanged(nameof(IsInterleaved));
+            OnPropertyChanged(nameof(AddCheckDigit));
+            OnPropertyChanged(nameof(ShowsPrinterCheckDigit));
             NotifyDataChanged();
         }
     }
 
-    public bool IsInterleaved => _barcode.Symbology == BarcodeSymbology.Interleaved2of5;
+    /// <summary>Interleaved 2 of 5 always has the choice. Code 128 shows it only when an
+    /// imported label already asks for it. Not raised when the box is cleared, so it does
+    /// not vanish under the pointer.</summary>
+    public bool ShowsPrinterCheckDigit =>
+        _barcode.Symbology == BarcodeSymbology.Interleaved2of5
+        || _barcode is { Symbology: BarcodeSymbology.Code128, AddCheckDigit: true };
 
     /// <summary>The two symbologies whose bars come in two widths, so ^BY's ratio means
     /// something to them.</summary>
@@ -56,10 +67,8 @@ public sealed partial class BarcodePropertiesViewModel : ElementPropertiesViewMo
 
     public bool HasWarning => Warning.Length > 0;
 
-    /// <summary>
-    /// ^B2's check-digit parameter. Only Interleaved 2 of 5 has the choice, which is why
-    /// the row is hidden for everything else rather than shown and ignored.
-    /// </summary>
+    /// <summary>The check-digit parameter of ^B2 and ^BC. The row is hidden for the
+    /// symbologies without one rather than shown and ignored.</summary>
     public bool AddCheckDigit
     {
         get => _barcode.AddCheckDigit;

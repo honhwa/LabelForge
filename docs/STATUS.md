@@ -1,5 +1,10 @@
 # Project status
 
+On 2026-12-21, import began keeping the extra Mod 10 digit a Code 128 can ask
+for (`^BC...,Y`). All 44 such barcodes in the private corpus keep it, and every
+regenerated block is stable. Whether a printer adds the digit in this mode is
+not confirmed: Zebra's manual says so, Labelary draws no difference.
+
 On 2026-12-21, importing a label without `^CI` began keeping code page 850 and
 the `^FH` indicator of marker fields. Viewer now reports accents the printer
 would read in another code page. This was verified against the ZPL manual and
@@ -10,7 +15,7 @@ file keeps its bytes, a Designer test print carries the preview values, the prin
 panel states the label total, and a reprint repeats the stored bytes. The sent
 ZPL is kept by default up to 20 MB. A loopback printer received the
 expected bytes and counts in 19 checks, 17 of which failed before the change. The Release suite passed
-1,726 tests. Nothing was sent to a physical printer, and a label whose date
+1,726 tests at that point. Nothing was sent to a physical printer, and a label whose date
 comes from the printer clock shows the reprint day.
 
 On 2026-12-16, Designer and Viewer gained independent unsaved-work checks

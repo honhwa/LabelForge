@@ -102,8 +102,12 @@ public sealed class BarcodeElement : Element
 
     /// <summary>
     /// ^B2's check-digit parameter: the printer works out a Mod 10 check digit and adds
-    /// it to what it encodes. Interleaved 2 of 5 is the only symbology here that has the
-    /// choice, and ZPL's default is off.
+    /// it to what it encodes. ZPL's default is off.
+    ///
+    /// Code 128 has it too, as ^BC's "UCC check digit". The manual says a Mod 10 digit
+    /// then joins the symbology's own Mod 103; Labelary and the offline engine draw the
+    /// symbol unchanged, and no printer has settled it here. So the footprint does not
+    /// grow for it, and an imported label keeps whatever it asked for.
     ///
     /// The UPC/EAN family is not the same case and has no flag: those always carry a
     /// check digit, and the printer always computes it. ^BU's own `e` parameter decides

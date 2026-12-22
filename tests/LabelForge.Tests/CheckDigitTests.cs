@@ -315,6 +315,30 @@ public sealed class CheckDigitTests
         Assert.True(barcode.AddCheckDigit);
     }
 
+    /// <summary>^BC's fifth argument asks for a Mod 10 digit in the bars. Dropping it on
+    /// import would let the same label scan as a different number.</summary>
+    [Theory]
+    [InlineData(">;246810", 'Y')]
+    [InlineData(">;##CODE##", 'Y')]
+    [InlineData(">;246810", 'N')]
+    public void Code128_KeepsTheCheckDigitItAsksFor(string data, char asked)
+    {
+        ZplDocumentImportResult imported = ZplDocumentImport.FromZpl(
+            $"^XA^BY3^FT119,123^BCN,54,N,N,{asked}^FD{data}^FS^XZ", dpmm: 8);
+
+        var barcode = Assert.IsType<BarcodeElement>(Assert.Single(imported.Document.Elements));
+        string again = new ZplGenerator().Generate(imported.Document);
+        Assert.Contains($"^BCN,54,N,N,{asked}^FD{data}^FS", again, StringComparison.Ordinal);
+        Assert.Equal(asked == 'Y', BarcodeCheckDigit.Describe(barcode).Contains("Mod 10", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Code128_LeftUnstated_AsksForNoCheckDigit()
+    {
+        ZplDocumentImportResult imported = ZplDocumentImport.FromZpl("^XA^FO20,20^BCN,54^FD246810^FS^XZ", dpmm: 8);
+        Assert.Contains("^BCN,54,Y,N,N^FD", new ZplGenerator().Generate(imported.Document), StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// The ratio is stated for Interleaved 2 of 5 and Code 39 and for nothing else, so
     /// every label written before this symbology existed generates the bytes it always

@@ -76,7 +76,7 @@ See [Feature reference](docs/FEATURES.md) for gestures, shortcuts, encoding deta
 
 ## Status
 
-Active desktop application with automated Windows releases via Velopack (latest release `v0.10.0`). On `main`, the suite runs 1,726 Release unit tests (`-warnaserror`), 25/25 deterministic AI evals, and twelve CI jobs covering build, tests, and eleven headless Avalonia UI regression scenarios.
+Active desktop application with automated Windows releases via Velopack (latest release `v0.10.0`). On `main`, the suite runs 1,730 Release unit tests (`-warnaserror`), 25/25 deterministic AI evals, and twelve CI jobs covering build, tests, and eleven headless Avalonia UI regression scenarios.
 
 Physical thermal printer output remains unverified because hardware is not available locally. Offline ZXing decode confirms bitmap readability and payload structure, not thermal print contrast or ANSI barcode grade.
 

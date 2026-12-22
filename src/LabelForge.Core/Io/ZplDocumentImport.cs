@@ -521,7 +521,11 @@ public static partial class ZplDocumentImport
                     return;
 
                 case "BC":
-                    StartBarcode(BarcodeSymbology.Code128, command, heightIndex: 1, printIndex: 2);
+                    // Kept as asked even though neither renderer draws it: dropping it
+                    // would make the same label scan as another number.
+                    StartBarcode(
+                        BarcodeSymbology.Code128, command,
+                        heightIndex: 1, printIndex: 2, checkDigitIndex: 4);
                     return;
 
                 case "B3":

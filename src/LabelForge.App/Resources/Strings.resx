@@ -1876,7 +1876,7 @@
     <value>Printer adds a check digit</value>
   </data>
   <data name="Prop.PrinterCheckDigit.Tip" xml:space="preserve">
-    <value>^B2's check-digit parameter. The preview cannot draw it, so the symbol prints wider than it looks.</value>
+    <value>Check-digit parameter of ^B2 and ^BC. The preview cannot draw it, so the symbol may print wider than it looks.</value>
   </data>
   <data name="Prop.QrMagnification" xml:space="preserve">
     <value>Magnification (1-10)</value>

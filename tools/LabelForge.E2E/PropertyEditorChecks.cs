@@ -104,5 +104,26 @@ internal static class PropertyEditorChecks
         check("Locked mixed group hides individual editors and holds both members",
             designer.HasMultiSelection && designer.SelectionProperties is null && !name.IsEffectivelyVisible &&
             Groups.IsHeld(designer.Document, items[1]) && designer.GeneratedZpl == original && !designer.CanUndo);
+
+        // Code 128's extra digit: shown when a label asks for it, and only then.
+        CheckBox? Request() => content.GetVisualDescendants().OfType<CheckBox>()
+            .FirstOrDefault(c => Equals(c.Content, "Printer adds a check digit") && c.IsEffectivelyVisible);
+        void Open(char asked)
+        {
+            designer.LoadDocument(LabelForge.Core.Io.ZplDocumentImport.FromZpl(
+                $"^XA^PW800^LL480^FO40,40^BCN,60,Y,N,{asked}^FD>;246810^FS^XZ").Document, path: null);
+            designer.Selection.Set(designer.Document.Elements[0]);
+            WaitForSource(() => designer.GeneratedZpl.Contains(">;246810", StringComparison.Ordinal));
+            pump(180);
+        }
+        Open('N');
+        check("Code 128 without the extra digit shows no option for it", Request() is null);
+        Open('Y');
+        check("Code 128 asking for an extra digit says so and keeps it", Request() is { IsChecked: true } &&
+            designer.GeneratedZpl.Contains("^BCN,60,Y,N,Y", StringComparison.Ordinal));
+        Request()?.SetCurrentValue(CheckBox.IsCheckedProperty, false);
+        WaitForSource(() => designer.GeneratedZpl.Contains("^BCN,60,Y,N,N", StringComparison.Ordinal));
+        check("Clearing the extra digit reaches the source and keeps the option in view",
+            designer.GeneratedZpl.Contains("^BCN,60,Y,N,N", StringComparison.Ordinal) && Request() is not null);
     }
 }
