@@ -103,6 +103,15 @@ public static class ZplChecks
                 $"Command not drawn by offline preview: {previewGap}"));
         }
 
+        foreach (ZplEncodingIssue issue in ZplEncodingChecks.Find(zpl))
+        {
+            findings.Add(new LabelFinding(
+                FindingCodes.EncodingMismatch,
+                FindingSeverity.Warning,
+                [],
+                issue.Describe()));
+        }
+
         findings.AddRange(LabelChecks.Run(document, options));
 
         return new ZplCheckResult(

@@ -559,6 +559,19 @@ if (args.FirstOrDefault() == "viewer-size")
         Check("clicking diagnostic moves ZPL editor caret to line 5", zplEditor.TextArea.Caret.Line, 5);
     }
 
+    // The preview draws both of these identically, so the pill is the only thing that tells
+    // a label that prints from one that does not.
+    viewer.LoadZpl("^XA^PW800^LL480\n^FO20,20^A0N,30,30^FDP\u00e3o ##NOME##^FS\n^XZ");
+    Pump(700);
+    Check("an accent the printer reads wrong is not shown as no errors",
+        (viewer.HasErrors, viewer.ErrorText), (true, "Accents will print wrong in 1 field(s)"));
+    var accentDiag = viewer.DiagnosticItems.FirstOrDefault(i => i.Severity == "Encoding");
+    Check("the accent diagnostic names the escape and the line",
+        (accentDiag?.Message.Contains("_C6", StringComparison.Ordinal), accentDiag?.Line), (true, 2));
+    viewer.LoadZpl("^XA^PW800^LL480\n^FO20,20^A0N,30,30^FH_^FDP_C6o ##NOME##^FS\n^XZ");
+    Pump(700);
+    Check("the same accent as an escape is clean", (viewer.HasErrors, viewer.ErrorText), (false, "No errors"));
+
     // Designer <-> Viewer one-click bridge and Generated ZPL element highlight (J7).
     vm.SelectedTab = MainViewModel.DesignerTab;
     Pump(150);

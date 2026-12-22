@@ -36,6 +36,7 @@ public static class FindingCodes
     public const string PrinterHeadWidth = "printer.headwidth";
     public const string PrinterFirmware = "printer.firmware";
     public const string EncodingUnencodable = "encoding.unencodable";
+    public const string EncodingMismatch = "encoding.mismatch";
 
     public const string ZplImportLoss = "zpl.importloss";
     public const string ZplCommandUnsupported = "zpl.unsupported";

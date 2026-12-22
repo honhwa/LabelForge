@@ -428,19 +428,20 @@ public sealed class ZplGenerator : IElementVisitor
 
     /// <summary>Emits a field's data, resolving the document's counters and clocks. The
     /// preview keeps markers literal so the designer can substitute sample values.</summary>
-    private string Field(string text)
+    private string Field(string text, char? hexIndicator)
     {
         if (_preview || _document is null)
         {
             return ZplEncoding.FieldData(
-                text, _document?.Markers, _document?.TextEncoding ?? TextEncodingMode.Utf8);
+                text, _document?.Markers, _document?.TextEncoding ?? TextEncodingMode.Utf8, hexIndicator);
         }
 
         // The column's own copy index, and the stride the printer advances by: on a web
         // laid out three across, one pull prints three labels, so a ^SN field steps three
         // at a time and each column starts one further along.
         FieldEncoding encoding = DynamicField.Encode(
-            text, _document, _columnCopyIndex, _context.Now, _columns);
+            text, _document, _columnCopyIndex, _context.Now, _columns,
+            (value, markers, mode) => ZplEncoding.FieldData(value, markers, mode, hexIndicator));
         _printerCounter |= encoding.UsesPrinterCounter;
         _printerClock |= encoding.UsesPrinterClock;
         _softwareCounter |= encoding.UsesSoftwareCounter;
@@ -455,7 +456,7 @@ public sealed class ZplGenerator : IElementVisitor
 
     /// <summary>Field-data emission for GS1 DataMatrix where ^FH_ would collide with ^BX's
     /// '_' escape character.</summary>
-    private string DataMatrixField(string text)
+    private string DataMatrixField(string text, char? hexIndicator)
     {
         if (_preview || _document is null)
         {
@@ -463,7 +464,8 @@ public sealed class ZplGenerator : IElementVisitor
                 text,
                 Gs1Payload.DataMatrixEscape,
                 _document?.Markers,
-                _document?.TextEncoding ?? TextEncodingMode.Utf8);
+                _document?.TextEncoding ?? TextEncodingMode.Utf8,
+                hexIndicator);
         }
 
         FieldEncoding encoding = DynamicField.Encode(
@@ -472,8 +474,8 @@ public sealed class ZplGenerator : IElementVisitor
             _columnCopyIndex,
             _context.Now,
             _columns,
-            static (value, markers, mode) =>
-                ZplEncoding.DataMatrixFieldData(value, Gs1Payload.DataMatrixEscape, markers, mode));
+            (value, markers, mode) => ZplEncoding.DataMatrixFieldData(
+                value, Gs1Payload.DataMatrixEscape, markers, mode, hexIndicator));
         _printerCounter |= encoding.UsesPrinterCounter;
         _printerClock |= encoding.UsesPrinterClock;
         _softwareCounter |= encoding.UsesSoftwareCounter;
@@ -526,7 +528,7 @@ public sealed class ZplGenerator : IElementVisitor
                 $"^FB{element.BlockWidthDots},{Math.Max(element.BlockMaxLines, 1)},{element.BlockLineSpacingDots},{Justify(element.Justification)},{element.BlockHangingIndentDots}")
             : string.Empty;
 
-        Line($"{Fo(element)}{font}{block}{Field(element.Text)}");
+        Line($"{Fo(element)}{font}{block}{Field(element.Text, element.FieldHexIndicator)}");
     }
 
     private static string Justify(TextJustification justification) => justification switch
@@ -601,7 +603,7 @@ public sealed class ZplGenerator : IElementVisitor
             _ => throw new NotSupportedException($"Unsupported symbology: {element.Symbology}"),
         };
 
-        Line($"{by}{Fo(element)}{command}{Field(element.Data)}");
+        Line($"{by}{Fo(element)}{command}{Field(element.Data, element.FieldHexIndicator)}");
     }
 
     public void Visit(DataMatrixElement element)
@@ -617,7 +619,7 @@ public sealed class ZplGenerator : IElementVisitor
                 header += ",,,,,2";
             }
 
-            Line($"{Fo(element)}{header}{Field(element.Data)}");
+            Line($"{Fo(element)}{header}{Field(element.Data, element.FieldHexIndicator)}");
             return;
         }
 
@@ -629,7 +631,7 @@ public sealed class ZplGenerator : IElementVisitor
 
         string payload = Gs1Payload.NormalizeDataMatrix(
             element.Data, Gs1Payload.DataMatrixEscape, _document?.Markers);
-        Line($"{Fo(element)}{header}{DataMatrixField(payload)}");
+        Line($"{Fo(element)}{header}{DataMatrixField(payload, element.FieldHexIndicator)}");
     }
 
     public void Visit(Pdf417Element element)
@@ -644,7 +646,7 @@ public sealed class ZplGenerator : IElementVisitor
         Line($"^BY{element.ModuleWidthDots}{Fo(element)}"
              + $"^B7{element.Orientation.Letter()},{element.RowHeightDots},"
              + $"{element.SecurityLevel},{columns},,{(element.Truncate ? "Y" : "N")}"
-             + Field(element.Data));
+             + Field(element.Data, element.FieldHexIndicator));
     }
 
     public void Visit(ImageElement element)
@@ -722,7 +724,7 @@ public sealed class ZplGenerator : IElementVisitor
             QrErrorCorrection.High => "H",
             _ => "M",
         };
-        string payload = Field($"{ec}A,{element.Data}");
+        string payload = Field($"{ec}A,{element.Data}", element.FieldHexIndicator);
         Line($"{Fo(element)}^BQ{element.Orientation.Letter()},2,{element.Magnification}{payload}");
     }
 

@@ -1,5 +1,11 @@
 # Project status
 
+On 2026-12-21, importing a label without `^CI` began keeping code page 850 and
+the `^FH` indicator of marker fields. Viewer now reports accents the printer
+would read in another code page. This was verified against the ZPL manual and
+the offline engine, not on a printer. Printing a recovered Latin-1 file still
+sends UTF-8, so its accents print wrong unless the file states `^CI28`.
+
 On 2026-12-16, Designer and Viewer gained independent unsaved-work checks
 for window close, print history, virtual captures and transfers between tabs.
 Local ZPL writes use a temporary file in the destination directory. Storage

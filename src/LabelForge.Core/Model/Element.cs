@@ -121,6 +121,18 @@ public abstract class Element
     /// </summary>
     public bool IsReversed { get; set; }
 
+    /// <summary>
+    /// The ^FH indicator an imported marker field stated, or null for the ordinary field.
+    ///
+    /// ^FH matters to a marker field for a reason nothing on the canvas shows: the system
+    /// that fills the marker in may write its accents as escapes, and without the ^FH the
+    /// printer prints "_C6" instead of the letter. The generator only adds ^FH when the
+    /// text it can see needs one, so a field holding nothing but a marker would lose it.
+    /// The character itself is kept because the filled-in value uses that one.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public char? FieldHexIndicator { get; set; }
+
     /// <summary>Double-dispatch entry point used by the ZPL generator and future
     /// visitors (export, validation). Keeps the model free of ZPL string-building.</summary>
     public abstract void Accept(IElementVisitor visitor);

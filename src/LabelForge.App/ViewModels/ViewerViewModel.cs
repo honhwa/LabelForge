@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LabelForge.App.Localization;
+using LabelForge.Core.Checks;
 using LabelForge.Core.Io;
 using LabelForge.Core.Rendering;
 using LabelForge.Core.Templating;
@@ -191,15 +192,17 @@ public partial class ViewerViewModel : ViewModelBase
     }
 
     private ZplCommandSummary? _lastCommandSummary;
+    private IReadOnlyList<string> _lastRenderErrors = [];
+    private IReadOnlyList<ZplEncodingIssue> _encodingIssues = [];
 
     private void OnLanguageChanged(string _)
     {
         OnPropertyChanged(nameof(CsvRecordLabel));
         OnPropertyChanged(nameof(CsvToolbarButtonText));
         OnPropertyChanged(nameof(OutboundDescription));
-        if (!HasErrors)
+        if (_lastRenderErrors.Count == 0)
         {
-            ErrorText = Localizer.T("Viewer.NoErrors");
+            ShowErrorState();
         }
 
         if (_lastCommandSummary is { } summary)
@@ -716,10 +719,9 @@ public partial class ViewerViewModel : ViewModelBase
 
         UpdateLabelOptions(result.LabelCount);
 
-        HasErrors = result.Errors.Count > 0;
-        ErrorText = HasErrors
-            ? Localizer.F("Viewer.ErrorsPrefix", result.Errors.Count, string.Join("; ", result.Errors.Take(3)))
-            : Localizer.T("Viewer.NoErrors");
+        _lastRenderErrors = result.Errors;
+        _encodingIssues = ZplEncodingChecks.Find(ZplText);
+        ShowErrorState();
 
         ZplCommandSummary commands = ZplCommandDiagnostics.Classify(result.UnknownCommands);
         _lastCommandSummary = commands;
@@ -727,6 +729,18 @@ public partial class ViewerViewModel : ViewModelBase
         InfoToolTip = FormatCommandDetailsTooltip(commands);
 
         RebuildDiagnosticItems(result, commands);
+    }
+
+    /// <summary>An accent the printer will read wrong counts as an error here although the
+    /// preview drew it: the picture looking right is exactly what makes it worth a red pill.</summary>
+    private void ShowErrorState()
+    {
+        HasErrors = _lastRenderErrors.Count > 0 || _encodingIssues.Count > 0;
+        ErrorText = _lastRenderErrors.Count > 0
+            ? Localizer.F("Viewer.ErrorsPrefix", _lastRenderErrors.Count, string.Join("; ", _lastRenderErrors.Take(3)))
+            : _encodingIssues.Count > 0
+                ? Localizer.F("Viewer.EncodingMismatch", _encodingIssues.Count)
+                : Localizer.T("Viewer.NoErrors");
     }
 
     private static string FormatCommandStatusLine(ZplCommandSummary summary, int maxListed = 12)
@@ -790,6 +804,18 @@ public partial class ViewerViewModel : ViewModelBase
                 span?.Line ?? 1,
                 span?.Offset ?? 0,
                 span?.Length ?? 0));
+        }
+
+        foreach (ZplEncodingIssue issue in _encodingIssues)
+        {
+            DiagnosticItems.Add(new ViewerDiagnosticItem(
+                "Encoding",
+                issue.Escapes.Length > 0
+                    ? Localizer.F("Viewer.DiagEncoding", issue.Characters, issue.CodePage, issue.Escapes)
+                    : Localizer.F("Viewer.DiagEncodingNoEscape", issue.Characters, issue.CodePage),
+                issue.Field.Line,
+                issue.Field.Offset,
+                issue.Field.Length));
         }
 
         foreach (string token in commands.Unsupported)

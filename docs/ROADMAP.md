@@ -20,8 +20,9 @@ the active preview file and record. Preflight opens the affected properties
 and keeps the selection and zoom after a repair. Rapid edits invalidate older preview
 results. PNG and PDF exports retain their original data and dimensions.
 Designer and Viewer now check for unsaved work before closing or replacing a
-document. Next, verify encoding recovery and conversion when opening a
-separate Viewer copy of a legacy file.
+document. Imported labels keep their code page and `^FH` indicators. Next, make
+every print path send what the preview showed: preview values, original bytes,
+label count and exact reprints.
 Native mixed-DPI testing remains open before wider rollout.
 
 ## Completed release-prep milestones

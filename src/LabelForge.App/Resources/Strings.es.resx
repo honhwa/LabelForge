@@ -2877,6 +2877,12 @@
   <data name="Viewer.DesignerLabel" xml:space="preserve">
     <value>Etiqueta del Diseñador</value>
   </data>
+  <data name="Viewer.DiagEncoding" xml:space="preserve">
+    <value>{0} escrito directamente, pero la impresora lee este campo en la página de códigos {1}. Use ^FH con {2}, o ^CI28 en firmware x.14 o posterior.</value>
+  </data>
+  <data name="Viewer.DiagEncodingNoEscape" xml:space="preserve">
+    <value>{0} escrito directamente, pero la página de códigos {1} no tiene ese carácter. Use ^CI28 en firmware x.14 o posterior.</value>
+  </data>
   <data name="Viewer.DiagNotDrawn" xml:space="preserve">
     <value>{0}: aceptado por la impresora, no dibujado en la vista previa</value>
   </data>
@@ -2888,6 +2894,9 @@
   </data>
   <data name="Viewer.EditInDesigner.Tip" xml:space="preserve">
     <value>Importa este ZPL en la pestaña visual Diseñador</value>
+  </data>
+  <data name="Viewer.EncodingMismatch" xml:space="preserve">
+    <value>Los acentos se imprimirán mal en {0} campo(s)</value>
   </data>
   <data name="Viewer.EncodingRecovered" xml:space="preserve">
     <value>UTF-8 no válido; leído como {0}. Al guardar se escribe en UTF-8.</value>

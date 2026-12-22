@@ -184,8 +184,12 @@ public static partial class ZplDocumentImport
             /// shape a single document-wide flag cannot express.</summary>
             public bool ReverseMixed { get; set; }
 
-            /// <summary>Explicit ^CI encoding declared in this block, if any.</summary>
-            public TextEncodingMode? DeclaredTextEncoding { get; set; }
+            /// <summary>The encoding in force for this block's text. Starts from whatever
+            /// ^CI the file last stated, since it is a printer setting that outlives the
+            /// block, and from code page 850 when it never stated one: that is what the
+            /// printer uses, and writing ^CI28 instead would demand newer firmware and
+            /// change how the filled-in marker values are read.</summary>
+            public TextEncodingMode TextEncoding { get; set; }
         }
 
         private readonly List<BlockDraft> _blocks = [];
@@ -250,6 +254,14 @@ public static partial class ZplDocumentImport
         /// labels never say otherwise, which is why the default has to be right rather
         /// than merely documented.</summary>
         private int _internationalSet;
+        private bool _statedInternationalSet;
+
+        private TextEncodingMode TextEncodingInForce =>
+            _internationalSet is >= 0 and <= 13 ? TextEncodingMode.Legacy850 : TextEncodingMode.Utf8;
+
+        /// <summary>The ^FH indicator of a field that holds a marker, null otherwise. See
+        /// <see cref="Element.FieldHexIndicator"/> for why only those need it kept.</summary>
+        private char? _markerHexIndicator;
 
         // ^FC state, block-level until ^XZ or another ^FC command.
         private char? _clockIndicator;
@@ -288,7 +300,12 @@ public static partial class ZplDocumentImport
             {
                 // The size in force carries into the new block: a block that states its own
                 // overwrites it below, one that does not inherits what the file last said.
-                _current = new BlockDraft { WidthDots = _widthDots, HeightDots = _heightDots };
+                _current = new BlockDraft
+                {
+                    WidthDots = _widthDots,
+                    HeightDots = _heightDots,
+                    TextEncoding = TextEncodingInForce,
+                };
                 _current.Print.MediaHandling = _mediaHandling;
                 _current.Print.Prepeel = _prepeel;
                 _current.Print.LabelTopDots = _labelTop;
@@ -312,12 +329,12 @@ public static partial class ZplDocumentImport
             {
                 case "CI":
                     _internationalSet = command.Int(0);
+                    _statedInternationalSet = true;
                     if (_current is not null)
                     {
-                        _current.DeclaredTextEncoding = _internationalSet is >= 0 and <= 13
-                            ? TextEncodingMode.Legacy850
-                            : TextEncodingMode.Utf8;
+                        _current.TextEncoding = TextEncodingInForce;
                     }
+
                     return;
 
                 case "PW":
@@ -575,6 +592,7 @@ public static partial class ZplDocumentImport
                 }
 
                 case "FD":
+                    NoteFieldEncoding(command.Parameters);
                     Field(ExtractClockPlaceholders(Unescape(command.Parameters)));
                     return;
 

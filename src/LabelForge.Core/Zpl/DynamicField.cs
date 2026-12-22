@@ -48,19 +48,9 @@ public static class DynamicField
     /// far a printer-side counter advances per pull. 1 on ordinary stock; on a web laid
     /// out several across it is the column count, because every column of a row is a
     /// separate label and they have to number consecutively rather than in lockstep.</param>
-    public static FieldEncoding Encode(
-        string text, LabelDocument document, int copyIndex, DateTime now, int counterStride = 1) =>
-        Encode(
-            text,
-            document,
-            copyIndex,
-            now,
-            counterStride,
-            static (value, markers, encoding) => ZplEncoding.FieldData(value, markers, encoding));
-
-    /// <summary>Variant of <see cref="Encode(string, LabelDocument, int, DateTime, int)"/>
-    /// using a custom field-data emitter (for example GS1 DataMatrix where ^FH_ would
-    /// collide with ^BX's '_' escape).</summary>
+    /// <param name="fieldDataEncoder">Writes the resolved text as field data. The caller's,
+    /// because the ^FH indicator depends on the field: an imported marker field keeps its
+    /// own, and in a GS1 DataMatrix ^FH_ would collide with ^BX's '_' escape.</param>
     public static FieldEncoding Encode(
         string text,
         LabelDocument document,

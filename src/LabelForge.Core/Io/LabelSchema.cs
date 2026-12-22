@@ -51,6 +51,7 @@ public static class LabelSchema
         ["IsLocked"] = "Blocks canvas drag/resize/ops edits when true.",
         ["DoNotPrint"] = "Shown on canvas only; excluded from exported and printed ZPL.",
         ["IsReversed"] = "Field reverse print (^FR) inverting ink over background.",
+        ["FieldHexIndicator"] = "Optional ^FH indicator kept on a marker field whose filled-in value may contain hex escapes (null = automatic).",
 
         // TextElement
         ["Text"] = "Text content (may include template markers such as ##NAME##).",

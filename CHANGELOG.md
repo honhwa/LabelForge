@@ -1,8 +1,19 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-16.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-21.
 
 ## Unreleased
+
+### Accents in existing labels
+
+- Importing a label that states no `^CI` keeps the printer's code page 850
+  (`^CI0` with `^FH_` escapes) instead of switching it to `^CI28`, which older
+  firmware cannot read. Text that code page cannot hold still uses `^CI28`.
+- Imported marker fields keep their `^FH` indicator, so values another system
+  fills in as hex escapes still print as letters.
+- Viewer reports accents typed directly in a field the printer reads in another
+  code page, with the escape that fixes each one. The preview draws them
+  correctly either way, so it used to say "No errors".
 
 ### Unsaved changes
 

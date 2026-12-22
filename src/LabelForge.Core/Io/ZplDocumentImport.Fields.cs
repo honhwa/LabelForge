@@ -362,6 +362,36 @@ public static partial class ZplDocumentImport
             return payload;
         }
 
+        /// <summary>Records what a field's own text says about its encoding, before the
+        /// escapes are resolved and that evidence is gone.</summary>
+        private void NoteFieldEncoding(string data)
+        {
+            if (_hexEscapes &&
+                TemplateScanner.Scan(data, markers).Any(s => s.Kind != TemplateSegmentKind.Literal))
+            {
+                // A GS1 Data Matrix is written back with '_' as the ^BX escape, and ^FH
+                // would consume those escapes before the barcode command saw them.
+                if (_dataMatrixEscape is not null && _hexMarker == Gs1Payload.DataMatrixEscape)
+                {
+                    Warn("^FH_ on a Data Matrix field with a marker was dropped: '_' is also the "
+                         + "escape character that symbol needs, so a value filled in with ^FH "
+                         + "escapes will not be decoded.");
+                }
+                else
+                {
+                    _markerHexIndicator = _hexMarker;
+                }
+            }
+
+            // With no ^CI the printer reads code page 850, so text outside it was never
+            // printable as the file stands. Unicode is the only encoding that can hold it.
+            if (!_statedInternationalSet && _current is { } block &&
+                ZplCodePage.FindUnencodableCp850(data, markers).Count > 0)
+            {
+                block.TextEncoding = TextEncodingMode.Utf8;
+            }
+        }
+
         /// <summary>
         /// Applies ^FH hex escapes, skipping template markers.
         ///
@@ -465,6 +495,7 @@ public static partial class ZplDocumentImport
             _pdf417 = null;
             _hexEscapes = false;
             _hexMarker = '_';
+            _markerHexIndicator = null;
             _reversed = false;
             _blockWidth = 0;
             _blockMaxLines = 1;

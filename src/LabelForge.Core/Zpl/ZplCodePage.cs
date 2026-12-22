@@ -46,6 +46,8 @@ public static class ZplCodePage
     /// absent from CP850 (such as the euro sign or curly quotes) never silently turn into '?'.</summary>
     private static readonly Dictionary<char, byte> Cp850HighBytes = BuildHighByteMap(Cp850);
 
+    private static readonly Dictionary<char, byte> Cp1252HighBytes = BuildHighByteMap(Cp1252);
+
     private static Dictionary<char, byte> BuildHighByteMap(Encoding encoding)
     {
         var map = new Dictionary<char, byte>(128);
@@ -74,6 +76,19 @@ public static class ZplCodePage
         }
 
         return Cp850HighBytes.TryGetValue(ch, out value);
+    }
+
+    /// <summary>The single byte that names <paramref name="character"/> under a single-byte
+    /// ^CI set, or null when that code page does not have it.</summary>
+    public static byte? EncodeByte(Rune character, int internationalSet)
+    {
+        if (character.IsAscii)
+        {
+            return (byte)character.Value;
+        }
+
+        Dictionary<char, byte> map = internationalSet == 27 ? Cp1252HighBytes : Cp850HighBytes;
+        return character.IsBmp && map.TryGetValue((char)character.Value, out byte value) ? value : null;
     }
 
     /// <summary>Returns distinct literal characters in <paramref name="text"/> (outside

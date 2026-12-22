@@ -2877,6 +2877,12 @@
   <data name="Viewer.DesignerLabel" xml:space="preserve">
     <value>Designer label</value>
   </data>
+  <data name="Viewer.DiagEncoding" xml:space="preserve">
+    <value>{0} typed directly, but the printer reads this field as code page {1}. Use ^FH with {2}, or ^CI28 on firmware x.14 or later.</value>
+  </data>
+  <data name="Viewer.DiagEncodingNoEscape" xml:space="preserve">
+    <value>{0} typed directly, but code page {1} has no such character. Use ^CI28 on firmware x.14 or later.</value>
+  </data>
   <data name="Viewer.DiagNotDrawn" xml:space="preserve">
     <value>{0}: honored by the printer, not drawn by offline preview</value>
   </data>
@@ -2888,6 +2894,9 @@
   </data>
   <data name="Viewer.EditInDesigner.Tip" xml:space="preserve">
     <value>Import this ZPL into the visual Designer tab</value>
+  </data>
+  <data name="Viewer.EncodingMismatch" xml:space="preserve">
+    <value>Accents will print wrong in {0} field(s)</value>
   </data>
   <data name="Viewer.EncodingRecovered" xml:space="preserve">
     <value>Not valid UTF-8; read as {0}. Saving writes UTF-8.</value>

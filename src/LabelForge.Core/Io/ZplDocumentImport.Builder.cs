@@ -32,7 +32,7 @@ public static partial class ZplDocumentImport
             }
 
             BlockDraft block = _blocks[index];
-            document.TextEncoding = block.DeclaredTextEncoding ?? TextEncodingMode.Utf8;
+            document.TextEncoding = block.TextEncoding;
             document.Print.Copies = block.Print.Copies;
             document.Print.DarknessDelta = block.Print.DarknessDelta;
             document.Print.SpeedIps = block.Print.SpeedIps;
@@ -195,6 +195,7 @@ public static partial class ZplDocumentImport
         private void Add(Element element)
         {
             element.Orientation = _orientation;
+            element.FieldHexIndicator = _markerHexIndicator;
 
             // ^LR is "identical to placing an ^FR command in all current and subsequent
             // fields", so it is folded into the fields it reaches rather than trusted to

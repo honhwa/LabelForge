@@ -30,11 +30,15 @@ public static class ZplEncoding
     /// verbatim. The importer skips markers for the same reason and the two stay
     /// symmetric.
     /// </summary>
+    /// <param name="hexIndicator">The ^FH indicator to keep on a field that holds a marker,
+    /// even when the text here needs no escape; see <see cref="Element.FieldHexIndicator"/>.
+    /// It has no effect once no marker is left to fill in.</param>
     /// <returns>Either "^FD{data}^FS" or "^FH_^FD{escaped}^FS".</returns>
     public static string FieldData(
         string data,
         Model.MarkerSyntax? markers = null,
-        Model.TextEncodingMode encoding = Model.TextEncodingMode.Utf8)
+        Model.TextEncodingMode encoding = Model.TextEncodingMode.Utf8,
+        char? hexIndicator = null)
     {
         ArgumentNullException.ThrowIfNull(data);
         Model.MarkerSyntax syntax = markers ?? Model.MarkerSyntax.Default;
@@ -43,7 +47,9 @@ public static class ZplEncoding
             Templating.TemplateScanner.Scan(data, syntax).ToArray();
 
         bool legacy850 = encoding == Model.TextEncodingMode.Legacy850;
-        bool needsHex = segments.Any(
+        bool keepIndicator = hexIndicator is not null && HoldsMarker(segments);
+        char indicator = keepIndicator ? hexIndicator!.Value : '_';
+        bool needsHex = keepIndicator || segments.Any(
             s => s.Kind == Templating.TemplateSegmentKind.Literal && NeedsHex(s.Text, legacy850));
 
         if (!needsHex)
@@ -52,7 +58,7 @@ public static class ZplEncoding
         }
 
         var sb = new StringBuilder(data.Length + 8);
-        sb.Append("^FH_^FD");
+        sb.Append("^FH").Append(indicator).Append("^FD");
         foreach (Templating.TemplateSegment segment in segments)
         {
             if (segment.Kind != Templating.TemplateSegmentKind.Literal)
@@ -63,13 +69,13 @@ public static class ZplEncoding
 
             foreach (char c in segment.Text)
             {
-                if (c is '^' or '~' or '_')
+                if (c is '^' or '~' || c == indicator)
                 {
-                    sb.Append('_').Append(((int)c).ToString("X2"));
+                    sb.Append(indicator).Append(((int)c).ToString("X2"));
                 }
                 else if (legacy850 && c > 0x7F && ZplCodePage.TryEncodeCp850(c, out byte cp850Byte))
                 {
-                    sb.Append('_').Append(cp850Byte.ToString("X2"));
+                    sb.Append(indicator).Append(cp850Byte.ToString("X2"));
                 }
                 else
                 {
@@ -94,7 +100,8 @@ public static class ZplEncoding
         string escapedData,
         char escape = '_',
         Model.MarkerSyntax? markers = null,
-        Model.TextEncodingMode encoding = Model.TextEncodingMode.Utf8)
+        Model.TextEncodingMode encoding = Model.TextEncodingMode.Utf8,
+        char? keptIndicator = null)
     {
         ArgumentNullException.ThrowIfNull(escapedData);
         Model.MarkerSyntax syntax = markers ?? Model.MarkerSyntax.Default;
@@ -103,7 +110,8 @@ public static class ZplEncoding
             Templating.TemplateScanner.Scan(escapedData, syntax).ToArray();
 
         bool legacy850 = encoding == Model.TextEncodingMode.Legacy850;
-        bool needsHex = segments.Any(
+        bool keepIndicator = keptIndicator is { } kept && kept != escape && HoldsMarker(segments);
+        bool needsHex = keepIndicator || segments.Any(
             s => s.Kind == Templating.TemplateSegmentKind.Literal && NeedsDataMatrixHex(s.Text, legacy850));
 
         if (!needsHex)
@@ -111,7 +119,7 @@ public static class ZplEncoding
             return $"^FD{escapedData}^FS";
         }
 
-        char hexIndicator = escape == '_' ? '\\' : '_';
+        char hexIndicator = keepIndicator ? keptIndicator!.Value : escape == '_' ? '\\' : '_';
         var sb = new StringBuilder(escapedData.Length + 8);
         sb.Append("^FH").Append(hexIndicator).Append("^FD");
         foreach (Templating.TemplateSegment segment in segments)
@@ -142,6 +150,9 @@ public static class ZplEncoding
         sb.Append("^FS");
         return sb.ToString();
     }
+
+    private static bool HoldsMarker(Templating.TemplateSegment[] segments) =>
+        segments.Any(s => s.Kind != Templating.TemplateSegmentKind.Literal);
 
     private static bool NeedsDataMatrixHex(string text, bool legacy850)
     {
