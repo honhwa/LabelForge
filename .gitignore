@@ -12,6 +12,7 @@ exemplos zpl/
 # Local planning history and private development context.
 # Public docs/README.md, STATUS.md, ROADMAP.md, DEVELOPMENT.md and CHANGELOG.md are tracked.
 CLAUDE.md
+AGENTS.md
 .claudeignore
 docs/PLAN.md
 docs/REVIEW.md
