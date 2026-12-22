@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-07 against `main` (latest published GitHub Release: `v0.10.0`).
+Updated 2026-12-21 against `main` (latest published GitHub Release: `v0.10.0`).
 
 Milestones 1 through 5 are implemented and published on GitHub Releases (`v0.5.0`, `v0.6.0`,
 `v0.7.0`, `v0.8.0`, `v0.9.0` and `v0.10.0`), including automated Windows packaging via Velopack and the
@@ -20,9 +20,9 @@ the active preview file and record. Preflight opens the affected properties
 and keeps the selection and zoom after a repair. Rapid edits invalidate older preview
 results. PNG and PDF exports retain their original data and dimensions.
 Designer and Viewer now check for unsaved work before closing or replacing a
-document. Imported labels keep their code page and `^FH` indicators. Next, make
-every print path send what the preview showed: preview values, original bytes,
-label count and exact reprints.
+document. Imported labels keep their code page and `^FH` indicators. Prints state
+their label total, keep a legacy file's bytes and can be repeated exactly from
+the history. Next, compare printed labels with the preview on a real printer.
 Native mixed-DPI testing remains open before wider rollout.
 
 ## Completed release-prep milestones

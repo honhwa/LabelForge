@@ -58,7 +58,7 @@ public sealed class PrintLogStoreTests : IDisposable
             ["print", lflPath, "--printer", $"tcp:127.0.0.1:{port}", "--copies", "3"],
             new StringWriter(),
             new StringWriter(),
-            onPrinted: (path, printer, copies, zpl) => logStore.Record("CLI", path, printer, copies, zpl, keepZpl: false));
+            onPrinted: (path, printer, copies, job) => logStore.Record("CLI", path, printer, copies, job, keepZpl: false));
 
         Assert.Equal(CliExitCode.Ok, exit);
         byte[] receivedBytes = await receiveTask;
@@ -70,11 +70,11 @@ public sealed class PrintLogStoreTests : IDisposable
         Assert.Equal(3, entry.Copies);
         Assert.Equal(receivedBytes.Length, entry.ByteCount);
         Assert.Equal(PrintLogStore.ComputeSha256(receivedBytes), entry.Sha256);
-        Assert.Null(entry.Zpl);
+        Assert.False(logStore.HasJob(entry));
     }
 
     [Fact]
-    public void Rotation_CapsLogFileSizeAndOptionalZplPreservesExactBytes()
+    public void Rotation_CapsLogFileSizeAndRepeatedJobsAreKeptOnce()
     {
         string logPath = Path.Combine(_tempDir, "print-log.jsonl");
         var store = new PrintLogStore(logPath, maxFileBytes: 4096);
@@ -91,7 +91,7 @@ public sealed class PrintLogStoreTests : IDisposable
         IReadOnlyList<PrintLogEntry> entries = store.ReadEntries();
         Assert.NotEmpty(entries);
         Assert.Equal("doc-39.lfl", entries[0].DocumentPath);
-        Assert.Equal(payload, entries[0].Zpl);
-        Assert.Equal(2, PrintLogStore.ExtractCopiesFromZpl(payload));
+        Assert.Equal(ZplTextFile.ToBytes(payload), store.ReadJob(entries[0]));
+        Assert.Single(Directory.GetFiles(store.JobsDirectory));
     }
 }

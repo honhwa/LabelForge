@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using LabelForge.Core.Io;
 
 namespace LabelForge.Core.Printing;
 
@@ -49,10 +48,10 @@ public static class WindowsRawPrinter
         }
     }
 
-    public static void Send(string printerName, string zpl)
+    public static void Send(string printerName, byte[] job)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(printerName);
-        ArgumentNullException.ThrowIfNull(zpl);
+        ArgumentNullException.ThrowIfNull(job);
 
         if (!OpenPrinterW(printerName, out IntPtr printer, IntPtr.Zero))
         {
@@ -74,9 +73,8 @@ public static class WindowsRawPrinter
                     throw new Win32Exception(Marshal.GetLastWin32Error());
                 }
 
-                byte[] payload = ZplTextFile.ToBytes(zpl);
-                if (!WritePrinter(printer, payload, (uint)payload.Length, out uint written) ||
-                    written != payload.Length)
+                if (!WritePrinter(printer, job, (uint)job.Length, out uint written) ||
+                    written != job.Length)
                 {
                     throw new Win32Exception(
                         Marshal.GetLastWin32Error(), "The spooler did not accept the whole document");

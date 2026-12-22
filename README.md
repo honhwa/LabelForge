@@ -70,13 +70,13 @@ See [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for full verification commands 
 - Counters (`^SN` serialization or host-expanded print jobs), PC and printer-clock (`^FC`) date/time variables, imported field catalogs and script signature completion, and a searchable quick-insert palette in the Data tab.
 - Designer CSV record browser (UTF-8 and Windows-1252/CP1252), template CSV export, saved test-data scenarios (`Record 1 / N`, `Check all rows`), and per-label job settings (`^PQ`, `^MD`, `^PR`).
 - Embedded catalog of 797 Zebra media specs plus custom presets, 203/300/600 dpi printer profiles with `~HI` firmware identification and firmware-gated warnings, UTF-8 (`^CI28`) or Legacy CP850 (`^CI0` + `^FH_`) encoding, and die-cut or continuous rolls.
-- TCP 9100 and Windows `RAW` spooler printing with pre/post status checks, optional per-job `Test print` draft stamp, local print log (`File > Print Log...`), atomic `.lfl` saves, crash recovery snapshots, and rotating local crash logs (`Help > Open Logs Folder`, `Help > Copy Diagnostic Info`).
+- TCP 9100 and Windows `RAW` spooler printing with pre/post status checks, label total before sending, optional per-job `Test print` with preview values and a draft stamp, local print log with exact reprints (`File > Print Log...`), atomic `.lfl` saves, crash recovery snapshots, and rotating local crash logs (`Help > Open Logs Folder`, `Help > Copy Diagnostic Info`).
 
 See [Feature reference](docs/FEATURES.md) for gestures, shortcuts, encoding details, GS1 validation, dithering modes, and print safety checks.
 
 ## Status
 
-Active desktop application with automated Windows releases via Velopack (latest release `v0.10.0`). On `main`, the suite runs 1,650 Release unit tests (`-warnaserror`), 25/25 deterministic AI evals, and eleven CI jobs covering build, tests, and ten headless Avalonia UI regression scenarios.
+Active desktop application with automated Windows releases via Velopack (latest release `v0.10.0`). On `main`, the suite runs 1,726 Release unit tests (`-warnaserror`), 25/25 deterministic AI evals, and twelve CI jobs covering build, tests, and eleven headless Avalonia UI regression scenarios.
 
 Physical thermal printer output remains unverified because hardware is not available locally. Offline ZXing decode confirms bitmap readability and payload structure, not thermal print contrast or ANSI barcode grade.
 
@@ -142,7 +142,7 @@ Use `--project src/LabelForge.App` to launch the desktop app. The [development g
 
 The test suite covers unit behavior (unit conversion, `^FH` escaping, check digits, barcode validation, placement, snapping, alignment, distribution), golden ZPL generation, JSON round-trips, printer validation, and a corpus smoke test rendering committed synthetic ZPL fixtures (plus an optional private local corpus when present).
 
-A headless Avalonia harness under `tools/LabelForge.E2E` drives the Designer and Viewer end to end, including simulated pointer input on rulers and snap drags, and captures screenshots in both themes. CI runs `build-and-test` (Release build, unit tests, benchmark build, 25 deterministic evals, win-x64 publish with third-party notice verification, and `LabelForge.NativeQA --self-check`) alongside ten headless UI regression jobs on pushes to `main` and pull requests. Failed UI runs retain transcripts and screenshots for seven days.
+A headless Avalonia harness under `tools/LabelForge.E2E` drives the Designer and Viewer end to end, including simulated pointer input on rulers and snap drags, and captures screenshots in both themes. CI runs `build-and-test` (Release build, unit tests, benchmark build, 25 deterministic evals, win-x64 publish with third-party notice verification, and `LabelForge.NativeQA --self-check`) alongside eleven headless UI regression jobs on pushes to `main` and pull requests. Failed UI runs retain transcripts and screenshots for seven days.
 
 Headless checks do not establish native display scaling or physical printer output. See [Project status](docs/STATUS.md) for the dated verification baseline.
 

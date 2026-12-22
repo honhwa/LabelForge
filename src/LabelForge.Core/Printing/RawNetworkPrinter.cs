@@ -11,14 +11,19 @@ public static class RawNetworkPrinter
     public static readonly TimeSpan DefaultStatusTimeout = TimeSpan.FromSeconds(3);
     private const int MaximumStatusBytes = 4096;
 
-    public static async Task SendAsync(
+    public static Task SendAsync(
         string host, int port, string zpl,
+        CancellationToken cancellationToken = default, TimeSpan? connectTimeout = null) =>
+        SendAsync(host, port, ZplTextFile.ToBytes(zpl), cancellationToken, connectTimeout);
+
+    public static async Task SendAsync(
+        string host, int port, byte[] job,
         CancellationToken cancellationToken = default, TimeSpan? connectTimeout = null)
     {
         Validate(host, port);
-        ArgumentNullException.ThrowIfNull(zpl);
+        ArgumentNullException.ThrowIfNull(job);
         using TcpClient client = await ConnectAsync(host, port, cancellationToken, connectTimeout).ConfigureAwait(false);
-        await WriteJobAsync(client.GetStream(), zpl, cancellationToken).ConfigureAwait(false);
+        await WriteJobAsync(client.GetStream(), job, cancellationToken).ConfigureAwait(false);
     }
 
     public static async Task<PrinterStatus> QueryStatusAsync(
@@ -41,12 +46,17 @@ public static class RawNetworkPrinter
         return await ReadIdentityAsync(client.GetStream(), cancellationToken, statusTimeout).ConfigureAwait(false);
     }
 
-    public static async Task<NetworkPrintResult> SendWithStatusAsync(
+    public static Task<NetworkPrintResult> SendWithStatusAsync(
         string host, int port, string zpl, CancellationToken cancellationToken = default,
+        TimeSpan? connectTimeout = null, TimeSpan? statusTimeout = null) =>
+        SendWithStatusAsync(host, port, ZplTextFile.ToBytes(zpl), cancellationToken, connectTimeout, statusTimeout);
+
+    public static async Task<NetworkPrintResult> SendWithStatusAsync(
+        string host, int port, byte[] job, CancellationToken cancellationToken = default,
         TimeSpan? connectTimeout = null, TimeSpan? statusTimeout = null)
     {
         Validate(host, port);
-        ArgumentNullException.ThrowIfNull(zpl);
+        ArgumentNullException.ThrowIfNull(job);
         TcpClient client;
         try
         {
@@ -76,7 +86,7 @@ public static class RawNetworkPrinter
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                await WriteJobAsync(stream, zpl, cancellationToken).ConfigureAwait(false);
+                await WriteJobAsync(stream, job, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (IsNetworkError(ex) || ex is OperationCanceledException)
             {
@@ -119,10 +129,10 @@ public static class RawNetworkPrinter
         }
     }
 
-    private static async Task WriteJobAsync(NetworkStream stream, string zpl, CancellationToken cancellationToken)
+    private static async Task WriteJobAsync(NetworkStream stream, byte[] job, CancellationToken cancellationToken)
     {
         // Only connection/status queries have deadlines: large jobs must not time out mid-transfer.
-        await stream.WriteAsync(ZplTextFile.ToBytes(zpl), cancellationToken).ConfigureAwait(false);
+        await stream.WriteAsync(job, cancellationToken).ConfigureAwait(false);
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 

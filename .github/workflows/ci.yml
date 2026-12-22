@@ -82,6 +82,8 @@ jobs:
             arguments: viewer-layout
           - scenario: viewer-compare
             arguments: viewer-compare
+          - scenario: print-jobs
+            arguments: print-jobs
           - scenario: ai-bridge
             arguments: ai-bridge
           - scenario: ai-assistant

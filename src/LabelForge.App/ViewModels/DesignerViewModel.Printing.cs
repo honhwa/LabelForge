@@ -217,6 +217,7 @@ public partial class DesignerViewModel
         // The copy count is half of what the across readout says, so it has to be re-read
         // when either half moves.
         OnPropertyChanged(nameof(AcrossHint));
+        OnPropertyChanged(nameof(PrintTotalText));
         if (!_restoring)
         {
             RecordUndo(undoKey);
@@ -429,71 +430,103 @@ public partial class DesignerViewModel
         }
     }
 
-    public async Task<string> ReprintLogEntryAsync(
-        Core.Printing.PrintLogEntry entry,
-        Func<string, int, string, CancellationToken, Task>? tcpSender = null,
-        Action<string, string>? windowsSender = null)
+    /// <summary>Sends a job from the history again: the bytes that were sent, never a job
+    /// rebuilt from a file that may have changed since.</summary>
+    /// <returns>What happened, for the history window to show.</returns>
+    public async Task<string> ReprintLogEntryAsync(Core.Printing.PrintLogEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        string? zpl = entry.Zpl;
-        if (string.IsNullOrEmpty(zpl))
-        {
-            if (string.IsNullOrWhiteSpace(entry.DocumentPath) || entry.DocumentPath == "unsaved" || !File.Exists(entry.DocumentPath))
-            {
-                throw new InvalidOperationException(Localizer.T("Print.NoStoredZpl"));
-            }
-
-            zpl = entry.DocumentPath.EndsWith(".lfl", StringComparison.OrdinalIgnoreCase)
-                ? PrintJob.Build(LabelDocumentJson.Deserialize(File.ReadAllText(entry.DocumentPath)), DateTime.Now).Zpl
-                : Core.Io.ZplTextFile.ReadFile(entry.DocumentPath).Text;
-        }
+        byte[] job = PrintLogs.ReadJob(entry)
+            ?? throw new InvalidOperationException(Localizer.T("Print.NoStoredZpl"));
 
         if (Core.Printing.BatchCli.TryParseTcpTarget(entry.Printer, out string host, out int port))
         {
-            if (tcpSender is not null)
+            var printer = new NetworkPrinterViewModel
             {
-                await tcpSender(host, port, zpl, CancellationToken.None);
-            }
-            else
-            {
-                await Core.Printing.RawNetworkPrinter.SendAsync(host, port, zpl);
-            }
+                Host = host,
+                Port = port,
+                CheckBeforeSending = NetworkPrinter.CheckBeforeSending,
+            };
+            LogDelivery(await printer.SendAsync(job), "Reprint", entry.DocumentPath, entry.Printer, entry.Copies, job);
+            return printer.StatusText;
         }
-        else if (windowsSender is not null)
-        {
-            windowsSender(entry.Printer, zpl);
-        }
-        else if (OperatingSystem.IsWindows())
-        {
-            await SendToWindowsPrinterAsync(entry.Printer, zpl);
-        }
-        else
+
+        if (!OperatingSystem.IsWindows())
         {
             throw new PlatformNotSupportedException(Localizer.T("Print.WindowsOnly"));
         }
 
-        int copies = Core.Printing.PrintLogStore.ExtractCopiesFromZpl(zpl);
-        PrintLogs.Record("Reprint", entry.DocumentPath, entry.Printer, Math.Max(copies, entry.Copies), zpl, KeepPrintLogZpl);
+        await SendToWindowsPrinterAsync(entry.Printer, job);
+        LogDelivery(Core.Printing.PrintDelivery.Sent, "Reprint", entry.DocumentPath, entry.Printer, entry.Copies, job);
         return Localizer.F("Print.ReprintedTo", entry.Printer);
     }
 
-    /// <summary>When enabled in the Print flyout, stamps a small corner "TEST" marker onto
-    /// the printed job only (never saved to .lfl or exported ZPL).</summary>
+    /// <summary>When enabled in the Print flyout, the job carries the preview values instead
+    /// of the markers and a small corner "TEST" stamp (never saved to .lfl or exported ZPL).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PrintMarkersText))]
     public partial bool IsTestPrint { get; set; }
+
+    /// <summary>How many labels the send buttons will print.</summary>
+    public string PrintTotalText => Localizer.F("Print.Total", LabelCount(PrintJob.CountLabels(Document)));
+
+    /// <summary>What the markers on this label turn into on paper; empty when it has none.</summary>
+    public string PrintMarkersText
+    {
+        get
+        {
+            int markers = TemplateVariables.DiscoverAllPreviewKeys(Document).Count(key =>
+                !Document.Variables.TryGetValue(key, out VariableDefinition? definition)
+                || definition.Kind == VariableKind.External);
+            return markers == 0 ? string.Empty
+                : !IsTestPrint ? Localizer.F("Print.MarkersLiteral", markers)
+                : HasCsvLoaded ? Localizer.F("Print.MarkersCsv", CsvSourceName, CsvRecordLabel)
+                : Localizer.T("Print.MarkersSamples");
+        }
+    }
+
+    /// <summary>Re-reads the lines above, which depend on more of the label than is worth
+    /// tracking while the flyout is closed.</summary>
+    public void RefreshPrintSummary()
+    {
+        OnPropertyChanged(nameof(PrintTotalText));
+        OnPropertyChanged(nameof(PrintMarkersText));
+    }
+
+    private static string LabelCount(int labels) =>
+        labels == 1 ? Localizer.T("Print.LabelOne") : Localizer.F("Print.LabelMany", labels);
+
+    /// <summary>The run the send buttons send, and its bytes.</summary>
+    private (PrintJobResult Job, byte[] Bytes) BuildOutgoingJob()
+    {
+        PrintJobResult job = IsTestPrint
+            ? PrintJob.BuildTest(Document, DateTime.Now, ActiveCsvValues)
+            : BuildPrintJob();
+        return (job, ZplTextFile.ToBytes(job.Zpl));
+    }
+
+    private string PrintSource => IsTestPrint ? "Designer test" : "Designer";
+
+    private void LogDelivery(
+        Core.Printing.PrintDelivery delivery, string source, string? path, string printer, int labels, byte[] job)
+    {
+        if (delivery != Core.Printing.PrintDelivery.NotSent)
+        {
+            PrintLogs.Record(source, path, printer, labels, job, KeepPrintLogZpl,
+                uncertain: delivery == Core.Printing.PrintDelivery.Uncertain);
+        }
+    }
 
     [RelayCommand]
     private async Task PrintAsync()
     {
         try
         {
-            PrintJobResult job = PrintJob.Build(Document, DateTime.Now, draftTestMark: IsTestPrint);
-            bool sent = await NetworkPrinter.SendAsync(job.Zpl, DescribeRun(job));
-            if (sent)
-            {
-                string endpoint = $"tcp:{NetworkPrinter.Host.Trim()}:{(int)NetworkPrinter.Port}";
-                PrintLogs.Record("Designer", CurrentFilePath ?? "unsaved", endpoint, job.Labels, job.Zpl, KeepPrintLogZpl);
-            }
+            string source = PrintSource;
+            string endpoint = $"tcp:{NetworkPrinter.Host.Trim()}:{(int)NetworkPrinter.Port}";
+            (PrintJobResult job, byte[] bytes) = BuildOutgoingJob();
+            Core.Printing.PrintDelivery delivery = await NetworkPrinter.SendAsync(bytes, DescribeRun(job));
+            LogDelivery(delivery, source, CurrentFilePath, endpoint, job.Labels, bytes);
         }
         catch (Exception ex)
         {
@@ -537,9 +570,11 @@ public partial class DesignerViewModel
         try
         {
             StatusText = Localizer.F("Print.Spooling", name);
-            PrintJobResult job = PrintJob.Build(Document, DateTime.Now, draftTestMark: IsTestPrint);
-            await SendToWindowsPrinterAsync(name, job.Zpl);
-            PrintLogs.Record("Designer", CurrentFilePath ?? "unsaved", name, job.Labels, job.Zpl, KeepPrintLogZpl);
+            string source = PrintSource;
+            string? path = CurrentFilePath;
+            (PrintJobResult job, byte[] bytes) = BuildOutgoingJob();
+            await SendToWindowsPrinterAsync(name, bytes);
+            LogDelivery(Core.Printing.PrintDelivery.Sent, source, path, name, job.Labels, bytes);
             StatusText = Localizer.F("Print.SentTo", name, DescribeRun(job));
         }
         catch (Exception ex)
@@ -553,8 +588,8 @@ public partial class DesignerViewModel
     /// <summary>
     /// The exact bytes a print run sends, stamped now.
     ///
-    /// Both printers and the print-job export call this and nothing else builds a run, so
-    /// what gets exported for a support ticket or a regression fixture cannot drift from
+    /// Both printers and the print-job export call this and nothing else builds a run, test
+    /// prints aside, so what gets exported for a support ticket or a regression fixture cannot drift from
     /// what the printer would receive. That is the whole value of the export: a file that
     /// merely resembles the job is worse than no file, because it is trusted.
     ///
@@ -568,11 +603,10 @@ public partial class DesignerViewModel
     public string DescribeJob(PrintJobResult job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        string labels = job.Labels == 1 ? Localizer.T("Print.LabelOne") : Localizer.F("Print.LabelMany", job.Labels);
         int blockCount = CountBlocks(job.Zpl);
         string blocks = blockCount == 1 ? Localizer.T("Print.BlockOne") : Localizer.F("Print.BlockMany", blockCount);
         string numbering = job.CountedByPrinter ? Localizer.T("Print.SerializedByPrinter") : string.Empty;
-        return Localizer.F("Print.DescribeJob", labels, blocks, numbering);
+        return Localizer.F("Print.DescribeJob", LabelCount(job.Labels), blocks, numbering);
     }
 
     private static int CountBlocks(string zpl)
@@ -612,6 +646,6 @@ public partial class DesignerViewModel
     /// <summary>Guarded so the platform-specific spooler call has a Windows-only context;
     /// callers reach it only after an <see cref="OperatingSystem.IsWindows"/> check.</summary>
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static Task SendToWindowsPrinterAsync(string name, string zpl) =>
-        Task.Run(() => Core.Printing.WindowsRawPrinter.Send(name, zpl));
+    private static Task SendToWindowsPrinterAsync(string name, byte[] job) =>
+        Task.Run(() => Core.Printing.WindowsRawPrinter.Send(name, job));
 }

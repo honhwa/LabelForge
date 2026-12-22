@@ -1536,6 +1536,15 @@
   <data name="Print.LabelTop.Tip" xml:space="preserve">
     <value>^LT: moves the whole printed format up or down relative to the top edge of the media, to line the print up with the die cut. It stays set on the printer until another label changes it.</value>
   </data>
+  <data name="Print.MarkersCsv" xml:space="preserve">
+    <value>Test print uses {0}, {1}.</value>
+  </data>
+  <data name="Print.MarkersLiteral" xml:space="preserve">
+    <value>{0} field(s) will print as their markers, such as ##NAME##. Turn on Test print to use the preview values.</value>
+  </data>
+  <data name="Print.MarkersSamples" xml:space="preserve">
+    <value>Test print uses the sample values on the canvas.</value>
+  </data>
   <data name="Print.Mirror" xml:space="preserve">
     <value>Mirror the print</value>
   </data>
@@ -1549,7 +1558,7 @@
     <value>Network printer (TCP 9100)</value>
   </data>
   <data name="Print.NoStoredZpl" xml:space="preserve">
-    <value>No stored ZPL or existing source file is available for this entry.</value>
+    <value>The ZPL of this job was not kept, so it cannot be sent again as it was.</value>
   </data>
   <data name="Print.PickWindowsPrinter" xml:space="preserve">
     <value>Pick a Windows printer first</value>
@@ -1618,10 +1627,13 @@
     <value>Spooling to {0}...</value>
   </data>
   <data name="Print.TestPrint" xml:space="preserve">
-    <value>Test print (stamp TEST in corner)</value>
+    <value>Test print (preview values and a TEST stamp)</value>
   </data>
   <data name="Print.TestPrint.Tip" xml:space="preserve">
-    <value>Adds a small corner TEST stamp to this print job only. Never written into exported or saved ZPL.</value>
+    <value>Fills the markers with the values on the canvas and adds a small corner TEST stamp to this print job only. Never written into exported or saved ZPL.</value>
+  </data>
+  <data name="Print.Total" xml:space="preserve">
+    <value>Prints {0}</value>
   </data>
   <data name="Print.WindowsHeading" xml:space="preserve">
     <value>Windows printer (USB)</value>
@@ -1636,7 +1648,7 @@
     <value>Windows printing is only available on Windows</value>
   </data>
   <data name="PrintLog.CountAt" xml:space="preserve">
-    <value>{0} job(s) logged at {1}</value>
+    <value>{0} job(s) logged, {1:0.0} of {2} MB kept, at {3}</value>
   </data>
   <data name="PrintLog.Empty" xml:space="preserve">
     <value>No print jobs logged yet.</value>
@@ -1645,10 +1657,22 @@
     <value>Local print history (newest first)</value>
   </data>
   <data name="PrintLog.KeepZpl" xml:space="preserve">
-    <value>Store sent ZPL in log (off by default)</value>
+    <value>Keep sent ZPL for reprinting (up to 20 MB)</value>
+  </data>
+  <data name="PrintLog.NotKept" xml:space="preserve">
+    <value>The ZPL of this job was not kept. Open the file and print it again.</value>
   </data>
   <data name="PrintLog.OpenFailed" xml:space="preserve">
     <value>Could not open the logged document.</value>
+  </data>
+  <data name="PrintLog.OpenFile" xml:space="preserve">
+    <value>Open file</value>
+  </data>
+  <data name="PrintLog.PrinterClock" xml:space="preserve">
+    <value>The printer writes the date itself, so it will be the date of the reprint.</value>
+  </data>
+  <data name="PrintLog.Ready" xml:space="preserve">
+    <value>Reprints {0} on {1}, byte for byte.</value>
   </data>
   <data name="PrintLog.Reprint" xml:space="preserve">
     <value>Reprint</value>
@@ -1661,6 +1685,18 @@
   </data>
   <data name="PrintLog.Title" xml:space="preserve">
     <value>Print Log</value>
+  </data>
+  <data name="PrintLog.Uncertain" xml:space="preserve">
+    <value>may not have printed in full</value>
+  </data>
+  <data name="PrintLog.View" xml:space="preserve">
+    <value>View ZPL</value>
+  </data>
+  <data name="PrintLog.View.Tip" xml:space="preserve">
+    <value>Opens what was sent in the ZPL Viewer, even if the file changed since.</value>
+  </data>
+  <data name="PrintLog.WholeJob" xml:space="preserve">
+    <value>the whole job</value>
   </data>
   <data name="Prop.AddCheckDigit" xml:space="preserve">
     <value>Add check digit</value>
@@ -2895,11 +2931,14 @@
   <data name="Viewer.EditInDesigner.Tip" xml:space="preserve">
     <value>Import this ZPL into the visual Designer tab</value>
   </data>
+  <data name="Viewer.EncodingConverted" xml:space="preserve">
+    <value>Read as Latin-1, but it needs UTF-8. Saving and printing convert it.</value>
+  </data>
+  <data name="Viewer.EncodingKept" xml:space="preserve">
+    <value>Not UTF-8, read as Latin-1. Saving and printing keep its bytes.</value>
+  </data>
   <data name="Viewer.EncodingMismatch" xml:space="preserve">
     <value>Accents will print wrong in {0} field(s)</value>
-  </data>
-  <data name="Viewer.EncodingRecovered" xml:space="preserve">
-    <value>Not valid UTF-8; read as {0}. Saving writes UTF-8.</value>
   </data>
   <data name="Viewer.ErrorsPrefix" xml:space="preserve">
     <value>{0} error(s): {1}</value>
@@ -3005,6 +3044,15 @@
   </data>
   <data name="Viewer.Print.Tip" xml:space="preserve">
     <value>Send to a network printer (sample data is substituted, matching the preview)</value>
+  </data>
+  <data name="Viewer.PrintNothing" xml:space="preserve">
+    <value>Nothing to print in this ZPL.</value>
+  </data>
+  <data name="Viewer.PrintTotalFormats" xml:space="preserve">
+    <value>Prints {0} labels, from {1} formats</value>
+  </data>
+  <data name="Viewer.PrintTotalUnknown" xml:space="preserve">
+    <value>Total unknown: a ^PQ in this ZPL has no valid quantity.</value>
   </data>
   <data name="Viewer.Save.Tip" xml:space="preserve">
     <value>Save ZPL file (Ctrl+S; Ctrl+Shift+S for Save As)</value>

@@ -3,15 +3,22 @@
 On 2026-12-21, importing a label without `^CI` began keeping code page 850 and
 the `^FH` indicator of marker fields. Viewer now reports accents the printer
 would read in another code page. This was verified against the ZPL manual and
-the offline engine, not on a printer. Printing a recovered Latin-1 file still
-sends UTF-8, so its accents print wrong unless the file states `^CI28`.
+the offline engine, not on a printer.
+
+On the same day, printing began sending what was reviewed: a recovered Latin-1
+file keeps its bytes, a Designer test print carries the preview values, the print
+panel states the label total, and a reprint repeats the stored bytes. The sent
+ZPL is kept by default up to 20 MB. A loopback printer received the
+expected bytes and counts in 19 checks, 17 of which failed before the change. The Release suite passed
+1,726 tests. Nothing was sent to a physical printer, and a label whose date
+comes from the printer clock shows the reprint day.
 
 On 2026-12-16, Designer and Viewer gained independent unsaved-work checks
 for window close, print history, virtual captures and transfers between tabs.
 Local ZPL writes use a temporary file in the destination directory. Storage
 providers without a local path control how their streams commit writes.
-A failed save keeps the editor open. The Viewer still writes UTF-8 without
-a BOM, including for recovered Latin-1 input. Use Save As to keep the original.
+A failed save keeps the editor open. The Viewer writes UTF-8 without a BOM,
+except for recovered Latin-1 input, which keeps its encoding when it can.
 
 On 2026-12-16, classic and split Designer each passed 15 diagnostic and
 rendering checks. A delayed image and a delayed error were both discarded
@@ -67,7 +74,7 @@ Velopack GitHub Releases are implemented and tested.
 | Media and firmware | Embedded 797-item Zebra media catalog, user presets, continuous stock, corner radius, multi-across layouts, custom printer profiles with `~HI` firmware identification and manual-cited firmware-gated warnings, and UTF-8 (`^CI28`) or Legacy CP850 (`^CI0` + `^FH_`) text encoding |
 | Data and batching | Configurable template markers, script-macro preview samples (`##@Class.Method(...)##`), safe preview/CSV modifier formatting (`@dd/MM/yyyy`, `@0,000`, `@SUBSTRING`), 541-AI generated GS1 catalog, field catalogs with rich autocomplete and Data-tab quick-insert palette, function-signature completion, preview samples, UTF-8/CP1252 CSV record browser and saved `.lfl` test-data scenarios (`Record 1 / N`, `Check all rows`), counters (`^SN`) and date/time sources (`^FC` or PC clock) |
 | Viewer and import | Offline live preview via `LabelForge.ZplEngine`, selected-label sizing, multiple `^XA` blocks, classified diagnostics with clickable line navigation, ZPL command hover explanations, offline ZPL command (`^`/`~`) and `##` catalog/modifier autocomplete (`Ctrl+Space`), lossless ZPL formatting, `Save`/`Save As` (`Ctrl+S`), PNG/PDF export, CSV preview and template CSV export, local TCP 9100 Virtual Zebra printer capture, offline two-label 3-color overlay and ZPL diff, one-click Edit in Designer, embedded graphic import and magnified recalls |
-| Output and CLI | TCP 9100 with status (`~HS`) and identity (`~HI`) readback, Windows RAW spooler, per-job `Test print` draft stamp, rotating local `File > Print Log...` with SHA-256 and Reprint, print job settings, label ZPL, exact print-job ZPL, PNG, exact-size PDF and headless CLI `print`/`export` |
+| Output and CLI | TCP 9100 with status (`~HS`) and identity (`~HI`) readback, Windows RAW spooler, label total before sending, per-job `Test print` with preview values and draft stamp, rotating local `File > Print Log...` with SHA-256, stored ZPL (20 MB limit) and exact Reprint, print job settings, label ZPL, exact print-job ZPL, PNG, exact-size PDF and headless CLI `print`/`export` |
 | AI and MCP | Headless offline `LabelForge.Mcp` stdio server (15 tools including `compare_with_image` photo-to-label, 3 guides, 5 prompts, `--root` confinement, zero printing), opt-in `--attach` current-user-only named-pipe live bridge (8 live tools, 1-undo apply), `Help > Connect an AI assistant...`, and opt-in in-app **Assistant** tab with Windows DPAPI key storage and before/after 1-undo proposals |
 | App and packaging | `.lfl` files and association, recent files, theme-aware crash recovery, local rotating crash logs (`Help > Copy Diagnostic Info`, `Help > Open Logs Folder`), light/dark themes, Help > About, silent daily startup update checks, GitHub Build Provenance Attestations, opt-in Authenticode signing workflow hooks, automated `.github/workflows/release.yml` and self-contained win-x64 Velopack packaging |
 
@@ -80,7 +87,7 @@ GitHub Actions runs eleven jobs on every push and pull request to `main` with wa
 treated as errors (`-warnaserror`):
 
 - `build-and-test`: Release build, unit and fixture tests (public synthetic fixtures in CI; local runs also include an optional private corpus of 29 real production labels verified at 0.00% import round-trip pixel diff), 25/25 deterministic `LabelForge.Evals`, self-contained win-x64 publish + third-party notice verification (25 runtime packages, zero `SixLabors.ImageSharp`), and isolated `LabelForge.NativeQA --self-check`.
-- Ten headless Avalonia E2E scenarios (`designer-light`, `designer-dark`, `workspace-layout`, `transform-gestures`, `cm-units`, `viewer-size`, `viewer-layout`, `viewer-compare`, `ai-bridge`, `ai-assistant`).
+- Eleven headless Avalonia E2E scenarios (`designer-light`, `designer-dark`, `workspace-layout`, `transform-gestures`, `cm-units`, `viewer-size`, `viewer-layout`, `viewer-compare`, `print-jobs`, `ai-bridge`, `ai-assistant`).
 - Paint allocation check under the 70 KB per-frame budget (measured at ~6.4 KB per frame locally and in CI after ruler layout caching).
 
 Risk-based native Windows checks on Windows 11 (build 26200) covered measured 1.0x, 1.25x

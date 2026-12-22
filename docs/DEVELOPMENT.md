@@ -102,7 +102,7 @@ left and generated ZPL below the canvas. Use **View > Stack panels on the right*
 to move Elements back to the inspector. The harness enables the layout only for
 the `hybrid` scenario.
 
-CI runs eight UI jobs alongside build-and-test. The recovery contrast checks are
+CI runs eleven UI jobs alongside build-and-test. The recovery contrast checks are
 included in ui-layout; recovery-ui runs just those six checks. The workflow runs on pushes
 to `main` and PRs targeting `main`; failed UI logs/screenshots are kept for seven days.
 Focused clipboard, selection, spacing, printer-status and canvas modes also exist;

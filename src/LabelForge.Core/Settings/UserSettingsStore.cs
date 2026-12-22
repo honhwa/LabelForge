@@ -41,9 +41,9 @@ public sealed record UserSettings
     /// <summary>UTC timestamp of the last automatic startup update check.</summary>
     public DateTimeOffset? LastUpdateCheckUtc { get; init; }
 
-    /// <summary>Optionally store the full sent ZPL payload inside the local print log.
-    /// Off by default so customer label text is not retained unless explicitly opted in.</summary>
-    public bool KeepPrintLogZpl { get; init; }
+    /// <summary>Keep the bytes of each print job beside the local print log, up to a fixed
+    /// total size. Without them a job cannot be sent again exactly as it was.</summary>
+    public bool KeepPrintLogZpl { get; init; } = true;
 
     /// <summary>Allow a local AI assistant (LabelForge.Mcp --attach) to inspect and edit
     /// the open label over a current-user-only named pipe. Off by default.</summary>

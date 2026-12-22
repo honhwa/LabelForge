@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LabelForge.App.Localization;
 using LabelForge.Core.Io;
+using LabelForge.Core.Printing;
 
 namespace LabelForge.App.ViewModels;
 
@@ -94,21 +95,31 @@ public partial class MainViewModel : ViewModelBase
         ? ConfirmDesignerReplacement?.Invoke() ?? Task.FromResult(false)
         : Task.FromResult(true);
 
-    public async Task<bool?> OpenPrintLogEntryAsync(Core.Printing.PrintLogEntry entry)
+    /// <summary>Opens the file a job was printed from, as it is now.</summary>
+    /// <returns>Whether it opened, or null when the user kept the work already open.</returns>
+    public async Task<bool?> OpenPrintLogFileAsync(PrintLogEntry entry)
     {
         string path = entry.DocumentPath;
-        bool fromFile = path != "unsaved" && File.Exists(path);
-        if (fromFile && path.EndsWith(".lfl", StringComparison.OrdinalIgnoreCase))
+        bool label = path.EndsWith(".lfl", StringComparison.OrdinalIgnoreCase);
+        if (!await (label ? CanReplaceDesignerAsync() : Viewer.CanReplaceAsync()))
         {
-            if (!await CanReplaceDesignerAsync())
-            {
-                return null;
-            }
-
-            return Designer.OpenLabelFile(path);
+            return null;
         }
 
-        if (!fromFile && !entry.HasZpl)
+        if (!(label ? Designer.OpenLabelFile(path) : Viewer.OpenFile(path) is not null))
+        {
+            return false;
+        }
+
+        SelectedTab = label ? DesignerTab : ViewerTab;
+        return true;
+    }
+
+    /// <summary>Shows the ZPL a job sent, whatever its file holds now.</summary>
+    /// <returns>As in <see cref="OpenPrintLogFileAsync"/>.</returns>
+    public async Task<bool?> ViewPrintedJobAsync(PrintLogEntry entry)
+    {
+        if (Designer.PrintLogs.ReadJob(entry) is not { } job)
         {
             return false;
         }
@@ -118,10 +129,7 @@ public partial class MainViewModel : ViewModelBase
             return null;
         }
 
-        string text = fromFile ? ZplTextFile.ReadFile(path).Text : entry.Zpl!;
-        string name = fromFile ? Path.GetFileName(path) : $"print-{entry.ShortHash}.zpl";
-        var label = Designer.Document;
-        Viewer.OpenFromDesigner(text, (decimal)label.WidthMm, (decimal)label.HeightMm, label.Dpmm, name);
+        Viewer.LoadPrintedJob(job, $"print-{entry.ShortHash}.zpl");
         SelectedTab = ViewerTab;
         return true;
     }

@@ -41,7 +41,8 @@ public partial class PrintLogWindow : Window
         EntriesList.ItemsSource = entries;
         StatusLabel.Text = entries.Count == 0
             ? Localizer.T("PrintLog.Empty")
-            : Localizer.F("PrintLog.CountAt", entries.Count, _designer.PrintLogs.FilePath);
+            : Localizer.F("PrintLog.CountAt", entries.Count, _designer.PrintLogs.KeptBytes() / 1048576.0,
+                PrintLogStore.DefaultMaxKeptBytes / 1048576, _designer.PrintLogs.FilePath);
         UpdateButtons();
     }
 
@@ -50,19 +51,37 @@ public partial class PrintLogWindow : Window
     private void UpdateButtons()
     {
         PrintLogEntry? entry = SelectedEntry;
-        bool canOpen = entry is not null &&
-            (entry.HasZpl || (!string.IsNullOrWhiteSpace(entry.DocumentPath) &&
-                              entry.DocumentPath != "unsaved" &&
-                              File.Exists(entry.DocumentPath)));
-        bool canReprint = entry is not null &&
-            (entry.HasZpl || (!string.IsNullOrWhiteSpace(entry.DocumentPath) &&
-                              entry.DocumentPath != "unsaved" &&
-                              File.Exists(entry.DocumentPath)));
-        OpenButton.IsEnabled = canOpen;
-        ReprintButton.IsEnabled = canReprint;
+        bool kept = entry is not null && _designer?.PrintLogs.HasJob(entry) == true;
+        ViewButton.IsEnabled = kept;
+        ReprintButton.IsEnabled = kept;
+        OpenButton.IsEnabled = entry is not null && File.Exists(entry.DocumentPath);
     }
 
-    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e) => UpdateButtons();
+    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        UpdateButtons();
+        if (SelectedEntry is not { } entry || _designer is null)
+        {
+            return;
+        }
+
+        if (_designer.PrintLogs.ReadJob(entry) is not { } job)
+        {
+            StatusLabel.Text = Localizer.T("PrintLog.NotKept");
+            return;
+        }
+
+        string labels = entry.Copies switch
+        {
+            0 => Localizer.T("PrintLog.WholeJob"),
+            1 => Localizer.T("Print.LabelOne"),
+            _ => Localizer.F("Print.LabelMany", entry.Copies),
+        };
+
+        // The bytes are the same, but ^FC has the printer write the date as it prints.
+        string clock = job.AsSpan().IndexOf("^FC"u8) >= 0 ? " " + Localizer.T("PrintLog.PrinterClock") : string.Empty;
+        StatusLabel.Text = Localizer.F("PrintLog.Ready", labels, entry.Printer) + clock;
+    }
 
     private void OnKeepZplChanged(object? sender, RoutedEventArgs e)
     {
@@ -72,21 +91,22 @@ public partial class PrintLogWindow : Window
         }
     }
 
-    private async void OnOpenClick(object? sender, RoutedEventArgs e)
-    {
-        if (SelectedEntry is not { } entry || _designer is null)
-        {
-            return;
-        }
+    private async void OnOpenClick(object? sender, RoutedEventArgs e) =>
+        await ShowInEditorAsync((shell, entry) => shell.OpenPrintLogFileAsync(entry));
 
-        if (Owner is not MainWindow { DataContext: MainViewModel shell })
+    private async void OnViewClick(object? sender, RoutedEventArgs e) =>
+        await ShowInEditorAsync((shell, entry) => shell.ViewPrintedJobAsync(entry));
+
+    private async Task ShowInEditorAsync(Func<MainViewModel, PrintLogEntry, Task<bool?>> show)
+    {
+        if (SelectedEntry is not { } entry || Owner is not MainWindow { DataContext: MainViewModel shell })
         {
             return;
         }
 
         try
         {
-            switch (await shell.OpenPrintLogEntryAsync(entry))
+            switch (await show(shell, entry))
             {
                 case true:
                     Close();

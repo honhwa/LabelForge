@@ -34,9 +34,9 @@ public static class BatchCli
         string[] args,
         TextWriter stdout,
         TextWriter stderr,
-        Func<string, int, string, CancellationToken, Task>? tcpSender = null,
-        Action<string, string>? windowsQueueSender = null,
-        Action<string, string, int, string>? onPrinted = null,
+        Func<string, int, byte[], CancellationToken, Task>? tcpSender = null,
+        Action<string, byte[]>? windowsQueueSender = null,
+        Action<string, string, int, byte[]>? onPrinted = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -73,6 +73,7 @@ public static class BatchCli
         bool isLfl = options.InputPath.EndsWith(".lfl", StringComparison.OrdinalIgnoreCase);
         LabelDocument? document = null;
         string? rawZpl = null;
+        bool recovered = false;
 
         try
         {
@@ -83,7 +84,8 @@ public static class BatchCli
             }
             else
             {
-                rawZpl = ZplTextFile.ReadFile(options.InputPath).Text;
+                ZplTextRead read = ZplTextFile.ReadFile(options.InputPath);
+                (rawZpl, recovered) = (read.Text, read.Recovered);
             }
         }
         catch (Exception ex)
@@ -144,9 +146,9 @@ public static class BatchCli
                 document.Print.Copies = copies;
             }
 
-            PrintJobResult job = PrintJob.Build(document, DateTime.Now);
-            finalZpl = job.Zpl;
-            labelCount = job.Labels;
+            PrintJobResult built = PrintJob.Build(document, DateTime.Now);
+            finalZpl = built.Zpl;
+            labelCount = built.Labels;
         }
         else
         {
@@ -174,13 +176,20 @@ public static class BatchCli
             labelCount = copies;
         }
 
+        // A raw file states its own quantities, which --copies multiplies.
+        if (rawZpl is not null && ZplJobSize.Read(finalZpl).Labels is { } stated)
+        {
+            labelCount = (int)Math.Min(stated, int.MaxValue);
+        }
+
+        byte[] job = ZplTextFile.ToBytes(finalZpl, recovered);
         if (verb == "export")
         {
             try
             {
                 if (!string.IsNullOrEmpty(options.OutputPath))
                 {
-                    await File.WriteAllBytesAsync(options.OutputPath, ZplTextFile.ToBytes(finalZpl), cancellationToken)
+                    await File.WriteAllBytesAsync(options.OutputPath, job, cancellationToken)
                         .ConfigureAwait(false);
                     await stdout.WriteLineAsync($"Exported {labelCount} label(s) to {options.OutputPath}.").ConfigureAwait(false);
                 }
@@ -204,21 +213,21 @@ public static class BatchCli
         {
             if (TryParseTcpTarget(printerTarget, out string host, out int port))
             {
-                Func<string, int, string, CancellationToken, Task> sendTcp = tcpSender ??
+                Func<string, int, byte[], CancellationToken, Task> sendTcp = tcpSender ??
                     ((h, p, z, ct) => RawNetworkPrinter.SendAsync(h, p, z, ct));
-                await sendTcp(host, port, finalZpl, cancellationToken).ConfigureAwait(false);
-                onPrinted?.Invoke(options.InputPath, $"tcp:{host}:{port}", labelCount, finalZpl);
+                await sendTcp(host, port, job, cancellationToken).ConfigureAwait(false);
+                onPrinted?.Invoke(options.InputPath, $"tcp:{host}:{port}", labelCount, job);
                 await stdout.WriteLineAsync($"Sent {labelCount} label(s) to tcp:{host}:{port}.").ConfigureAwait(false);
                 return CliExitCode.Ok;
             }
 
             if (windowsQueueSender is not null)
             {
-                windowsQueueSender(printerTarget, finalZpl);
+                windowsQueueSender(printerTarget, job);
             }
             else if (OperatingSystem.IsWindows())
             {
-                WindowsRawPrinter.Send(printerTarget, finalZpl);
+                WindowsRawPrinter.Send(printerTarget, job);
             }
             else
             {
@@ -227,7 +236,7 @@ public static class BatchCli
                 return CliExitCode.PrinterError;
             }
 
-            onPrinted?.Invoke(options.InputPath, printerTarget, labelCount, finalZpl);
+            onPrinted?.Invoke(options.InputPath, printerTarget, labelCount, job);
             await stdout.WriteLineAsync($"Sent {labelCount} label(s) to '{printerTarget}'.").ConfigureAwait(false);
             return CliExitCode.Ok;
         }

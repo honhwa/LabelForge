@@ -76,4 +76,5 @@ Network requests happen only when explicitly configured or triggered by the user
    summary shown before each request.
 
 Label files (`.lfl`, `.zpl`), customer data, and local print logs are never uploaded without
-explicit user action.
+explicit user action. The print log keeps a copy of the ZPL it sent, which can include the
+printed data, in the user data folder (up to 20 MB; turn it off in `File > Print Log...`).

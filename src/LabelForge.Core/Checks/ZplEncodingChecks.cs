@@ -36,7 +36,10 @@ public sealed record ZplEncodingIssue(
 /// </summary>
 public static class ZplEncodingChecks
 {
-    public static IReadOnlyList<ZplEncodingIssue> Find(string? zpl, MarkerSyntax? markers = null)
+    /// <param name="latin1">The text goes out as Latin-1 bytes, not UTF-8. Under ^CI27 the
+    /// printer then reads each of them as the character it stands for.</param>
+    public static IReadOnlyList<ZplEncodingIssue> Find(
+        string? zpl, MarkerSyntax? markers = null, bool latin1 = false)
     {
         if (string.IsNullOrEmpty(zpl))
         {
@@ -65,7 +68,8 @@ public static class ZplEncodingChecks
                     break;
 
                 // Beyond the sets that are modelled there is no telling what prints.
-                case "FD" or "FV" when internationalSet != 28 && ZplCodePage.IsModelled(internationalSet):
+                case "FD" or "FV" when internationalSet != 28 && ZplCodePage.IsModelled(internationalSet)
+                    && !(latin1 && internationalSet == 27):
                     if (Check(span, internationalSet, indicator, syntax) is { } issue)
                     {
                         issues.Add(issue);

@@ -806,8 +806,21 @@
                 </Menu>
                 <Button DockPanel.Dock="Right" Content="{loc:T Print.Button}" Margin="4,4">
                     <Button.Flyout>
-                        <Flyout Placement="Bottom">
-                            <ScrollViewer MaxHeight="540" HorizontalScrollBarVisibility="Disabled">
+                        <Flyout Placement="Bottom" Opened="OnPrintFlyoutOpened">
+                            <DockPanel>
+                            <!-- Outside the scroll, so it is still in view beside the send buttons. -->
+                            <StackPanel DockPanel.Dock="Top" Spacing="6" Width="260" Margin="0,0,0,8">
+                                <TextBlock Name="PrintTotalText" Text="{Binding PrintTotalText}" FontWeight="SemiBold" FontSize="13"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Name="PrintMarkersText" Text="{Binding PrintMarkersText}" FontSize="12"
+                                           TextWrapping="Wrap" IsVisible="{Binding PrintMarkersText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <CheckBox Name="TestPrintCheckBox" IsChecked="{Binding IsTestPrint}"
+                                          ToolTip.Tip="{loc:T Print.TestPrint.Tip}">
+                                    <TextBlock Text="{loc:T Print.TestPrint}" FontSize="12" TextWrapping="Wrap" />
+                                </CheckBox>
+                                <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" />
+                            </StackPanel>
+                            <ScrollViewer MaxHeight="400" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="6" Width="260">
                                     <TextBlock Text="{loc:T Print.JobSettings}" FontWeight="SemiBold" FontSize="12" />
                                     <TextBlock Text="{loc:T Print.Copies}" FontSize="12" Opacity="0.8" />
@@ -849,9 +862,6 @@
                                               ToolTip.Tip="{loc:T Print.Mirror.Tip}" />
                                     <TextBlock Text="{Binding MirrorHint}" FontSize="11" Opacity="0.7"
                                                TextWrapping="Wrap" IsVisible="{Binding MirrorHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    <CheckBox Name="TestPrintCheckBox" Content="{loc:T Print.TestPrint}" FontSize="12"
-                                              IsChecked="{Binding IsTestPrint}"
-                                              ToolTip.Tip="{loc:T Print.TestPrint.Tip}" />
                                     <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,6" />
                                     <TextBlock Text="{loc:T Print.NetworkHeading}" FontWeight="SemiBold" FontSize="12" />
                                     <TextBox Text="{Binding NetworkPrinter.Host}" IsEnabled="{Binding !NetworkPrinter.IsBusy}" PlaceholderText="192.168.0.50" />
@@ -888,6 +898,7 @@
                                             HorizontalAlignment="Stretch" />
                                 </StackPanel>
                             </ScrollViewer>
+                            </DockPanel>
                         </Flyout>
                     </Button.Flyout>
                 </Button>

@@ -542,13 +542,12 @@ public static class CsvBatchEngine
             return new CsvBatchResult(false, string.Empty, table.Rows.Count, 0, rowResults, []);
         }
 
-        var substitutor = new TemplateSubstitutor(syntax);
         int copies = Math.Max(1, copiesOverride ?? 1);
         var sb = new StringBuilder();
 
         foreach (CsvRecord row in table.Rows)
         {
-            string filled = substitutor.Substitute(zplTemplate, inner =>
+            string filled = ZplTemplateFiller.Fill(zplTemplate, inner =>
             {
                 if (TemplateScanner.IsFunctionCall(inner, syntax))
                 {
@@ -569,7 +568,7 @@ public static class CsvBatchEngine
 
                 string name = syntax.NameOf(inner);
                 return row.Values.TryGetValue(name, out string? val) ? val : string.Empty;
-            });
+            }, syntax);
 
             for (int c = 0; c < copies; c++)
             {

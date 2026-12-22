@@ -1,4 +1,5 @@
 using System.Text;
+using LabelForge.Core.Zpl;
 
 namespace LabelForge.Core.Io;
 
@@ -14,9 +15,10 @@ public readonly record struct ZplTextRead(string Text, string EncodingName, bool
 /// Reads and writes ZPL as bytes, deliberately, because a label's encoding is not a
 /// detail worth letting a default guess at.
 ///
-/// Writing is always UTF-8 with no byte order mark. Our generator declares ^CI28, so
-/// UTF-8 is what the printer is told to expect, and a BOM would place three bytes in
-/// front of ^XA that a printer has no reason to tolerate.
+/// Writing is UTF-8 with no byte order mark. Our generator either declares ^CI28 or
+/// escapes every accent, so UTF-8 is what the printer is told to expect, and a BOM would
+/// place three bytes in front of ^XA that a printer has no reason to tolerate. The
+/// exception is a file that arrived in Latin-1: see <see cref="StaysLatin1"/>.
 ///
 /// Reading is tolerant, because real ZPL arrives from wherever it was produced. A byte
 /// order mark is an explicit statement and wins. Otherwise the bytes are decoded as
@@ -76,6 +78,25 @@ public static class ZplTextFile
         ArgumentNullException.ThrowIfNull(zpl);
         return LenientUtf8.GetBytes(zpl);
     }
+
+    /// <summary>
+    /// Whether text read as Latin-1 can go back out as the bytes it came from. A printer
+    /// reads bytes, so turning such a file into UTF-8 changes what every raw accent prints.
+    /// It is converted only when it asks for UTF-8 itself (^CI28), or once it holds a
+    /// character Latin-1 does not have.
+    /// </summary>
+    public static bool StaysLatin1(string zpl)
+    {
+        ArgumentNullException.ThrowIfNull(zpl);
+        return !zpl.AsSpan().ContainsAnyExceptInRange('\0', '\u00FF')
+            && !ZplCommandReader.Read(zpl).Any(c => c is { Prefix: '^', Code: "CI" } && c.Int(0) == 28);
+    }
+
+    /// <summary>The bytes for text that was read from a file, keeping a Latin-1 file in
+    /// Latin-1 where <see cref="StaysLatin1"/> allows it.</summary>
+    /// <param name="recovered">The <see cref="ZplTextRead.Recovered"/> of that read.</param>
+    public static byte[] ToBytes(string zpl, bool recovered) =>
+        recovered && StaysLatin1(zpl) ? Encoding.Latin1.GetBytes(zpl) : ToBytes(zpl);
 
     public static ZplTextRead ReadFile(string path) => Read(File.ReadAllBytes(path));
 

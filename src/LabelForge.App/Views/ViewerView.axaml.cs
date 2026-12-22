@@ -66,6 +66,8 @@ public partial class ViewerView : UserControl
 
     private ViewerViewModel? ViewModel => DataContext as ViewerViewModel;
 
+    private void OnPrintFlyoutOpened(object? sender, EventArgs e) => ViewModel?.RefreshPrintSummary();
+
     private Bitmap? CurrentImage => ViewModel?.PreviewImage;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

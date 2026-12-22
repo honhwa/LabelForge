@@ -509,6 +509,8 @@ public partial class DesignerView : UserControl
         }
     }
 
+    private void OnPrintFlyoutOpened(object? sender, EventArgs e) => ViewModel?.RefreshPrintSummary();
+
     private async void OnOpenPrintLog(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is not { } vm || TopLevel.GetTopLevel(this) is not Window owner)

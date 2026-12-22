@@ -96,7 +96,7 @@ public sealed class BatchCliTests : IDisposable
             windowsQueueSender: (printer, zpl) =>
             {
                 capturedPrinter = printer;
-                capturedZpl = zpl;
+                capturedZpl = System.Text.Encoding.UTF8.GetString(zpl);
             });
 
         Assert.Equal(CliExitCode.Ok, exit);

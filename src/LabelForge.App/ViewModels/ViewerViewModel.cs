@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 using LabelForge.App.Localization;
 using LabelForge.Core.Checks;
 using LabelForge.Core.Io;
+using LabelForge.Core.Printing;
 using LabelForge.Core.Rendering;
 using LabelForge.Core.Templating;
 using LabelForge.Core.Zpl;
@@ -37,7 +38,6 @@ public sealed record ViewerDiagnosticItem(
 public partial class ViewerViewModel : ViewModelBase
 {
     private readonly IZplRenderer _renderer = new BinaryKitsRenderer();
-    private readonly TemplateSubstitutor _substitutor = new();
     private CancellationTokenSource? _renderCts;
     private bool _suppressSizeRender;
     private bool _suppressLabelRender;
@@ -136,7 +136,8 @@ public partial class ViewerViewModel : ViewModelBase
 
     /// <summary>Set when an opened file was not UTF-8 and its encoding had to be
     /// inferred. Shown because the guess is worth knowing about: accented text would be
-    /// wrong if it was guessed badly, and saving the file back writes UTF-8.</summary>
+    /// wrong if it was guessed badly. It also says whether saving and printing keep that
+    /// encoding.</summary>
     [ObservableProperty]
     public partial string EncodingNote { get; set; } = string.Empty;
 
@@ -183,6 +184,13 @@ public partial class ViewerViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(job);
         LoadZplRead(job.Decode());
         DocumentName = $"capture-{job.Id}.zpl";
+    }
+
+    /// <summary>Shows a job from the print history as it was sent.</summary>
+    public void LoadPrintedJob(byte[] job, string documentName)
+    {
+        LoadZplRead(ZplTextFile.Read(job));
+        DocumentName = documentName;
     }
 
     public void ShutDown()
@@ -354,15 +362,16 @@ public partial class ViewerViewModel : ViewModelBase
     public string BuildTemplateCsv(char delimiter = ';') =>
         CsvBatchEngine.BuildTemplateCsvFromZpl(ZplText ?? string.Empty, delimiter: delimiter);
 
-    /// <summary>Saves the current ZPL editor text to <paramref name="path"/> as UTF-8 (no BOM).</summary>
+    /// <summary>Saves the current ZPL editor text to <paramref name="path"/> as UTF-8 (no BOM),
+    /// or in the Latin-1 it was read in.</summary>
     public Task<bool> SaveFileAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return SaveAsync(Path.GetFileName(path), path, text => ZplTextFile.WriteFileAsync(path, text));
+        return SaveAsync(Path.GetFileName(path), path, bytes => AtomicFile.WriteAllBytesAsync(path, bytes));
     }
 
     public Task<bool> SaveStreamAsync(string name, Func<Task<Stream>> openWrite) =>
-        SaveAsync(name, null, text => WriteStreamAsync(openWrite, ZplTextFile.ToBytes(text)));
+        SaveAsync(name, null, bytes => WriteStreamAsync(openWrite, bytes));
 
     internal static async Task WriteStreamAsync(Func<Task<Stream>> openWrite, byte[] bytes)
     {
@@ -381,7 +390,7 @@ public partial class ViewerViewModel : ViewModelBase
         await stream.FlushAsync();
     }
 
-    private async Task<bool> SaveAsync(string name, string? path, Func<string, Task> write)
+    private async Task<bool> SaveAsync(string name, string? path, Func<byte[], Task> write)
     {
         if (_saving)
         {
@@ -391,9 +400,10 @@ public partial class ViewerViewModel : ViewModelBase
         _saving = true;
         int session = _session;
         string text = ZplText;
+        bool recovered = _recovered;
         try
         {
-            await write(text);
+            await write(ZplTextFile.ToBytes(text, recovered));
             if (session != _session)
             {
                 return false;
@@ -402,7 +412,8 @@ public partial class ViewerViewModel : ViewModelBase
             _savedText = text;
             _openedFilePath = path;
             DocumentName = name;
-            EncodingNote = string.Empty;
+            _recovered = recovered && ZplTextFile.StaysLatin1(text);
+            EncodingNote = DescribeEncoding();
             OnPropertyChanged(nameof(IsDirty));
             StatusText = Localizer.F("Status.Saved", name);
             return !IsDirty;
@@ -423,7 +434,8 @@ public partial class ViewerViewModel : ViewModelBase
     }
 
     /// <summary>Substitutes template markers using the active CSV record when loaded, or
-    /// default preview samples otherwise.</summary>
+    /// default preview samples otherwise. The preview, the exports and the printer all get
+    /// this text.</summary>
     public string SubstituteForPreview(string zpl)
     {
         IReadOnlyDictionary<string, string>? csv =
@@ -433,10 +445,10 @@ public partial class ViewerViewModel : ViewModelBase
 
         if (csv is null)
         {
-            return _substitutor.Substitute(zpl);
+            return ZplTemplateFiller.Fill(zpl);
         }
 
-        return _substitutor.Substitute(zpl, inner =>
+        return ZplTemplateFiller.Fill(zpl, inner =>
         {
             if (TemplateScanner.IsFunctionCall(inner))
             {
@@ -486,6 +498,36 @@ public partial class ViewerViewModel : ViewModelBase
         return await Task.Run(() => LabelForge.Core.Export.PdfExporter.FromPng(png, widthMm, heightMm));
     }
 
+    /// <summary>How many labels the send button will print. It sends every label in the
+    /// editor, not only the one on show.</summary>
+    [ObservableProperty]
+    public partial string PrintTotalText { get; private set; } = string.Empty;
+
+    /// <summary>Accents that will print wrong in this job, counting the values filled in,
+    /// which the check on the editor's text cannot see.</summary>
+    [ObservableProperty]
+    public partial string PrintWarningText { get; private set; } = string.Empty;
+
+    /// <summary>Works both lines out when the print flyout opens.</summary>
+    public void RefreshPrintSummary()
+    {
+        string zpl = SubstituteForPreview(ZplText ?? string.Empty);
+        ZplJobSize size = ZplJobSize.Read(zpl);
+        PrintTotalText = size switch
+        {
+            { Formats: 0 } => Localizer.T("Viewer.PrintNothing"),
+            { Labels: null } => Localizer.T("Viewer.PrintTotalUnknown"),
+            { Labels: 1 } => Localizer.F("Print.Total", Localizer.T("Print.LabelOne")),
+            { Formats: 1 } => Localizer.F("Print.Total", Localizer.F("Print.LabelMany", size.Labels)),
+            _ => Localizer.F("Viewer.PrintTotalFormats", size.Labels, size.Formats),
+        };
+        int misread = FindEncodingIssues(zpl).Count;
+        PrintWarningText = misread == 0 ? string.Empty : Localizer.F("Viewer.EncodingMismatch", misread);
+    }
+
+    private IReadOnlyList<ZplEncodingIssue> FindEncodingIssues(string zpl) =>
+        ZplEncodingChecks.Find(zpl, latin1: _recovered && ZplTextFile.StaysLatin1(zpl));
+
     /// <summary>Sends what the preview shows: the current ZPL with sample data substituted.</summary>
     [RelayCommand]
     private async Task PrintAsync()
@@ -493,12 +535,16 @@ public partial class ViewerViewModel : ViewModelBase
         try
         {
             string zpl = SubstituteForPreview(ZplText ?? string.Empty);
-            bool sent = await NetworkPrinter.SendAsync(zpl);
-            if (sent)
+            byte[] job = ZplTextFile.ToBytes(zpl, _recovered);
+            int labels = (int)Math.Min(ZplJobSize.Read(zpl).Labels ?? 0, int.MaxValue);
+            string endpoint = $"tcp:{NetworkPrinter.Host.Trim()}:{(int)NetworkPrinter.Port}";
+            string? source = _openedFilePath ?? DocumentName;
+            PrintDelivery delivery = await NetworkPrinter.SendAsync(
+                job, labels > 1 ? Localizer.F("Print.RunSummary", labels, "", "", "") : string.Empty);
+            if (delivery != PrintDelivery.NotSent)
             {
-                string endpoint = $"tcp:{NetworkPrinter.Host.Trim()}:{(int)NetworkPrinter.Port}";
-                int copies = LabelForge.Core.Printing.PrintLogStore.ExtractCopiesFromZpl(zpl);
-                _printLogs.Record("Viewer", _openedFilePath ?? DocumentName ?? "unsaved", endpoint, copies, zpl, _keepPrintLogZpl());
+                _printLogs.Record("Viewer", source, endpoint, labels, job, _keepPrintLogZpl(),
+                    uncertain: delivery == PrintDelivery.Uncertain);
             }
         }
         catch (Exception ex)
@@ -543,31 +589,36 @@ public partial class ViewerViewModel : ViewModelBase
     private readonly Func<IZplRenderer> _comparisonRenderer;
 
     /// <summary>Replaces the editor contents (used when opening a file).</summary>
-    /// <param name="encodingNote">Shown in the diagnostics strip when the file's
-    /// encoding had to be inferred; empty for the ordinary UTF-8 case.</param>
-    public void LoadZpl(string zpl, string encodingNote = "")
+    /// <param name="recovered">The text was read as Latin-1 because it was not UTF-8.</param>
+    public void LoadZpl(string zpl, bool recovered = false)
     {
         _session++;
         _openedFilePath = null;
         DocumentName = null;
         _savedText = zpl;
         SelectedLabelIndex = 0;
-        EncodingNote = encodingNote;
+        _recovered = recovered;
         ZplText = zpl;
+        EncodingNote = DescribeEncoding();
         OnPropertyChanged(nameof(IsDirty));
     }
 
+    /// <summary>Whether the editor's text came from a Latin-1 file, whose bytes saving and
+    /// printing keep.</summary>
+    private bool _recovered;
+
+    private string DescribeEncoding() =>
+        !_recovered ? string.Empty
+        : ZplTextFile.StaysLatin1(ZplText) ? Localizer.T("Viewer.EncodingKept")
+        : Localizer.T("Viewer.EncodingConverted");
+
     /// <summary>
-    /// Shows a file that has already been read. The one place the inferred-encoding note is
-    /// worded, so a file opened by path and one read through the storage provider cannot
+    /// Shows a file that has already been read. The one place an inferred encoding enters
+    /// the editor, so a file opened by path and one read through the storage provider cannot
     /// describe the same recovery two different ways.
     /// </summary>
     public void LoadZplRead(LabelForge.Core.Io.ZplTextRead read) =>
-        LoadZpl(
-            read.Text,
-            read.Recovered
-                ? Localizer.F("Viewer.EncodingRecovered", read.EncodingName)
-                : string.Empty);
+        LoadZpl(read.Text, read.Recovered);
 
     /// <summary>
     /// Opens a ZPL file by path: the file picker and a path handed to the app at startup
@@ -720,7 +771,11 @@ public partial class ViewerViewModel : ViewModelBase
         UpdateLabelOptions(result.LabelCount);
 
         _lastRenderErrors = result.Errors;
-        _encodingIssues = ZplEncodingChecks.Find(ZplText);
+        _encodingIssues = FindEncodingIssues(ZplText);
+        if (_recovered)
+        {
+            EncodingNote = DescribeEncoding();
+        }
         ShowErrorState();
 
         ZplCommandSummary commands = ZplCommandDiagnostics.Classify(result.UnknownCommands);
@@ -895,7 +950,7 @@ public partial class ViewerViewModel : ViewModelBase
     public string OutboundDescription =>
         Localizer.F(
             "Viewer.OutboundDescription",
-            ZplTextFile.ToBytes(_substitutor.Substitute(ZplText ?? string.Empty)).Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
+            ZplTextFile.ToBytes(ZplTemplateFiller.Fill(ZplText ?? string.Empty)).Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
     /// Renders the same ZPL at Labelary and reports how the two differ.
@@ -922,7 +977,7 @@ public partial class ViewerViewModel : ViewModelBase
             string source = ZplText ?? string.Empty;
             int dpmm = SelectedDensity?.Dpmm ?? 8;
             ApplyAutoSize(source, dpmm);
-            string zpl = _substitutor.Substitute(source);
+            string zpl = ZplTemplateFiller.Fill(source);
             double widthMm = (double)WidthMm;
             double heightMm = (double)HeightMm;
             int labelIndex = SelectedLabelIndex;

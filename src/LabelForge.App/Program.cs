@@ -23,8 +23,8 @@ sealed class Program
                     args,
                     Console.Out,
                     Console.Error,
-                    onPrinted: (docPath, printer, copies, zpl) =>
-                        logStore.Record("CLI", docPath, printer, copies, zpl, keepZpl))
+                    onPrinted: (docPath, printer, copies, job) =>
+                        logStore.Record("CLI", docPath, printer, copies, job, keepZpl))
                 .GetAwaiter()
                 .GetResult();
             return;

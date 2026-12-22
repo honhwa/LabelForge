@@ -67,7 +67,7 @@ public static class PrintJob
 
         // A row is one pull of the media and cannot be part printed, so asking for 10 on
         // 3-across stock produces 12. Better said than discovered on the roll.
-        int produced = AcrossLayout.LabelsInRows(rows, columns);
+        int produced = CountLabels(source);
         if (produced > copies)
         {
             warnings.Add(
@@ -118,6 +118,32 @@ public static class PrintJob
             AcrossLayout.LabelsInRows(builtRows, columns),
             CountedByPrinter: false,
             warnings);
+    }
+
+    /// <summary>
+    /// Builds a run with its markers filled by the values the preview shows: the label's
+    /// samples, or the CSV record on show. Counters and clocks stay those of a real run.
+    /// </summary>
+    public static PrintJobResult BuildTest(
+        LabelDocument document, DateTime now, IReadOnlyDictionary<string, string>? csvPreviewValues = null)
+    {
+        PrintJobResult job = Build(document, now, draftTestMark: true);
+        return job with
+        {
+            Zpl = Templating.ZplTemplateFiller.Fill(
+                job.Zpl,
+                inner => Templating.VariableValues.ForPreview(document, inner, now, csvPreviewValues),
+                document.Markers),
+        };
+    }
+
+    /// <summary>How many labels a run of <paramref name="document"/> prints. On multi-across
+    /// stock that is every label of the last row, wanted or not.</summary>
+    public static int CountLabels(LabelDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        int columns = AcrossLayout.Columns(document);
+        return AcrossLayout.LabelsInRows(AcrossLayout.Rows(Math.Max(1, document.Print.Copies), columns), columns);
     }
 
     /// <summary>Creates the transient corner "TEST" stamp positioned safely inside the

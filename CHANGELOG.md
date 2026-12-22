@@ -4,6 +4,22 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-21.
 
 ## Unreleased
 
+### Printing
+
+- A Designer test print fills the markers with the values on the canvas, from
+  the samples or the selected CSV record. Ordinary prints, exports and saved
+  files keep the markers.
+- The print panel states how many labels the job prints before you send it,
+  adding every `^PQ` in the file, and says when fields will print as markers.
+- Reprint sends the same bytes as the first time, even if the file changed
+  since. Print history can also open what was sent in the Viewer. A date the
+  printer writes itself (`^FC`) still shows the day of the reprint.
+- Print history now keeps the sent ZPL by default, compressed, up to 20 MB. The
+  oldest jobs go first. If you had already changed this setting, it stays.
+- A Latin-1 file opened in Viewer or printed from the command line is sent, and
+  saved, with its original bytes instead of being converted to UTF-8.
+- Accents coming from a CSV are escaped for the code page the label declares.
+
 ### Accents in existing labels
 
 - Importing a label that states no `^CI` keeps the printer's code page 850

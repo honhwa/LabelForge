@@ -1,14 +1,18 @@
-using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LabelForge.Core.Io;
-using LabelForge.Core.Zpl;
 
 namespace LabelForge.Core.Printing;
 
 /// <summary>One local history entry describing a ZPL job sent to a printer.</summary>
+/// <param name="Copies">The labels the job prints, or 0 when it states no usable total.</param>
+/// <param name="Zpl">The job text as versions up to 0.10 kept it, inside the log. Newer jobs
+/// are kept beside it: see <see cref="PrintLogStore.ReadJob"/>.</param>
+/// <param name="Uncertain">The connection failed while sending, so some or all of the job
+/// may have printed.</param>
 public sealed record PrintLogEntry(
     DateTimeOffset TimestampUtc,
     string Source,
@@ -18,15 +22,23 @@ public sealed record PrintLogEntry(
     int ByteCount,
     string Sha256,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? Zpl = null)
+    string? Zpl = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    bool Uncertain = false)
 {
+    [JsonIgnore]
     public string ShortHash => Sha256.Length > 12 ? Sha256[..12] : Sha256;
 
+    [JsonIgnore]
     public string DocumentDisplay => string.IsNullOrWhiteSpace(DocumentPath) || DocumentPath == "unsaved"
         ? "unsaved"
         : Path.GetFileName(DocumentPath);
 
-    public bool HasZpl => !string.IsNullOrEmpty(Zpl);
+    [JsonIgnore]
+    public string CopiesDisplay => Copies > 0 ? $"x{Copies}" : "x?";
+
+    [JsonIgnore]
+    public DateTime LocalTime => TimestampUtc.LocalDateTime;
 }
 
 /// <summary>
@@ -34,12 +46,23 @@ public sealed record PrintLogEntry(
 /// <c>%LocalAppData%\LabelForge.UserData\print-log.jsonl</c>.
 ///
 /// Records timestamp, source (Designer / Viewer / CLI / Reprint), document path (or
-/// "unsaved"), printer target, copy count, byte count, and SHA-256 hash of the exact
-/// bytes sent. Storing the ZPL body itself is opt-in and off by default.
+/// "unsaved"), printer target, label count, byte count, and SHA-256 hash of the exact
+/// bytes sent.
+///
+/// The bytes themselves are kept in a folder beside the log, compressed and named by that
+/// hash, so a job can be sent again exactly as it was and repeating one costs no space. The
+/// folder has a size of its own: past it the oldest jobs go, and their entries stay.
 /// </summary>
 public sealed class PrintLogStore
 {
     public const long DefaultMaxFileBytes = 512 * 1024;
+
+    /// <summary>What the kept jobs may occupy on disk, together.</summary>
+    public const long DefaultMaxKeptBytes = 20 * 1024 * 1024;
+
+    /// <summary>The largest single job worth keeping. A run numbered by this machine has one
+    /// block per label and can reach hundreds of megabytes.</summary>
+    private const int MaxJobBytes = 16 * 1024 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -49,14 +72,17 @@ public sealed class PrintLogStore
 
     private readonly string _filePath;
     private readonly long _maxFileBytes;
+    private readonly long _maxKeptBytes;
     private readonly Lock _gate = new();
 
     public static string DefaultFilePath => UserDataPaths.FilePath("print-log.jsonl");
 
-    public PrintLogStore(string? filePath = null, long maxFileBytes = DefaultMaxFileBytes)
+    public PrintLogStore(string? filePath = null, long maxFileBytes = DefaultMaxFileBytes,
+        long maxKeptBytes = DefaultMaxKeptBytes)
     {
         _filePath = filePath ?? DefaultFilePath;
         _maxFileBytes = Math.Max(maxFileBytes, 4096);
+        _maxKeptBytes = maxKeptBytes;
     }
 
     public string FilePath => _filePath;
@@ -64,6 +90,11 @@ public sealed class PrintLogStore
     public string RotatedFilePath => Path.Combine(
         Path.GetDirectoryName(_filePath) ?? string.Empty,
         Path.GetFileNameWithoutExtension(_filePath) + ".1" + Path.GetExtension(_filePath));
+
+    /// <summary>The folder holding the bytes of the jobs that were kept.</summary>
+    public string JobsDirectory => Path.Combine(
+        Path.GetDirectoryName(_filePath) ?? string.Empty,
+        Path.GetFileNameWithoutExtension(_filePath) + "-jobs");
 
     /// <summary>Computes the uppercase SHA-256 hex digest of the exact bytes sent for <paramref name="zpl"/>.</summary>
     public static string ComputeSha256(string zpl)
@@ -79,29 +110,6 @@ public sealed class PrintLogStore
         return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
-    /// <summary>Extracts the first <c>^PQ</c> quantity parameter from <paramref name="zpl"/>, or 1 if absent.</summary>
-    public static int ExtractCopiesFromZpl(string zpl)
-    {
-        if (string.IsNullOrEmpty(zpl))
-        {
-            return 1;
-        }
-
-        foreach (ZplCommand cmd in ZplCommandReader.Read(zpl))
-        {
-            if (cmd.Prefix == '^' && cmd.Code == "PQ")
-            {
-                string first = cmd.Arg(0);
-                if (int.TryParse(first, NumberStyles.Integer, CultureInfo.InvariantCulture, out int q) && q > 0)
-                {
-                    return q;
-                }
-            }
-        }
-
-        return 1;
-    }
-
     /// <summary>Appends one print-job entry, rotating when the active log exceeds its size cap.</summary>
     public PrintLogEntry Record(
         string source,
@@ -110,25 +118,42 @@ public sealed class PrintLogStore
         int copies,
         string zpl,
         bool keepZpl = false,
-        DateTimeOffset? nowUtc = null)
-    {
-        ArgumentNullException.ThrowIfNull(zpl);
+        DateTimeOffset? nowUtc = null) =>
+        Record(source, documentPath, printer, copies, ZplTextFile.ToBytes(zpl), keepZpl, nowUtc);
 
-        byte[] bytes = ZplTextFile.ToBytes(zpl);
+    /// <inheritdoc cref="Record(string, string?, string, int, string, bool, DateTimeOffset?)"/>
+    /// <param name="job">The bytes that were sent.</param>
+    public PrintLogEntry Record(
+        string source,
+        string? documentPath,
+        string printer,
+        int copies,
+        byte[] job,
+        bool keepZpl = false,
+        DateTimeOffset? nowUtc = null,
+        bool uncertain = false)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+
         var entry = new PrintLogEntry(
             nowUtc ?? DateTimeOffset.UtcNow,
             string.IsNullOrWhiteSpace(source) ? "App" : source.Trim(),
             string.IsNullOrWhiteSpace(documentPath) ? "unsaved" : documentPath,
             string.IsNullOrWhiteSpace(printer) ? "unknown" : printer.Trim(),
-            Math.Max(copies, 1),
-            bytes.Length,
-            ComputeSha256(bytes),
-            keepZpl ? zpl : null);
+            Math.Max(copies, 0),
+            job.Length,
+            ComputeSha256(job),
+            Uncertain: uncertain);
 
         string line = JsonSerializer.Serialize(entry, JsonOptions) + "\n";
 
         lock (_gate)
         {
+            if (keepZpl)
+            {
+                KeepJob(entry.Sha256, job);
+            }
+
             try
             {
                 string? dir = Path.GetDirectoryName(_filePath);
@@ -161,6 +186,102 @@ public sealed class PrintLogStore
         }
 
         return entry;
+    }
+
+    /// <summary>Whether the bytes of <paramref name="entry"/> were kept and are still there.</summary>
+    public bool HasJob(PrintLogEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return !string.IsNullOrEmpty(entry.Zpl) || File.Exists(JobPath(entry.Sha256));
+    }
+
+    /// <summary>The bytes that were sent for <paramref name="entry"/>, or null when they are
+    /// not available. Bytes that no longer match the digest count as not available.</summary>
+    public byte[]? ReadJob(PrintLogEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        try
+        {
+            byte[] job;
+            if (string.IsNullOrEmpty(entry.Zpl))
+            {
+                using FileStream file = File.OpenRead(JobPath(entry.Sha256));
+                using var unzip = new GZipStream(file, CompressionMode.Decompress);
+                using var bytes = new MemoryStream();
+                unzip.CopyTo(bytes);
+                job = bytes.ToArray();
+            }
+            else
+            {
+                job = ZplTextFile.ToBytes(entry.Zpl);
+            }
+
+            return string.Equals(ComputeSha256(job), entry.Sha256, StringComparison.OrdinalIgnoreCase) ? job : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>What the kept jobs occupy on disk.</summary>
+    public long KeptBytes()
+    {
+        try
+        {
+            return KeptFiles().Sum(f => f.Length);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>The digest comes from a file anybody can edit, so only its hex digits ever
+    /// reach a path.</summary>
+    private string JobPath(string? sha256) => Path.Combine(
+        JobsDirectory, string.Concat((sha256 ?? string.Empty).Where(char.IsAsciiHexDigit)) + ".zpl.gz");
+
+    private FileInfo[] KeptFiles() => Directory.Exists(JobsDirectory)
+        ? new DirectoryInfo(JobsDirectory).GetFiles("*.zpl.gz")
+        : [];
+
+    private void KeepJob(string sha256, byte[] job)
+    {
+        if (job.Length > MaxJobBytes)
+        {
+            return;
+        }
+
+        try
+        {
+            using var zipped = new MemoryStream();
+            using (var zip = new GZipStream(zipped, CompressionLevel.Optimal, leaveOpen: true))
+            {
+                zip.Write(job);
+            }
+
+            Directory.CreateDirectory(JobsDirectory);
+            AtomicFile.WriteAllBytes(JobPath(sha256), zipped.ToArray());
+            File.SetLastWriteTimeUtc(JobPath(sha256), DateTime.UtcNow);
+
+            FileInfo[] kept = KeptFiles();
+            long total = kept.Sum(f => f.Length);
+            foreach (FileInfo oldest in kept.OrderBy(f => f.LastWriteTimeUtc))
+            {
+                if (total <= _maxKeptBytes)
+                {
+                    break;
+                }
+
+                total -= oldest.Length;
+                oldest.Delete();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Logging must never break printing.
+        }
     }
 
     /// <summary>Reads recorded entries (active log plus rotated backup), newest first.</summary>

@@ -93,11 +93,11 @@ public partial class NetworkPrinterViewModel : ViewModelBase
         }
     }
 
-    public async Task<bool> SendAsync(string zpl, string jobSummary = "")
+    public async Task<PrintDelivery> SendAsync(byte[] job, string jobSummary = "")
     {
         if (IsBusy || !HasAddress())
         {
-            return false;
+            return PrintDelivery.NotSent;
         }
         string host = Host.Trim();
         int port = (int)Port;
@@ -111,12 +111,12 @@ public partial class NetworkPrinterViewModel : ViewModelBase
         {
             if (!checkStatus)
             {
-                await RawNetworkPrinter.SendAsync(host, port, zpl);
+                await RawNetworkPrinter.SendAsync(host, port, job);
                 StatusText = Localizer.F("NetPrint.SentUnchecked", endpoint, jobSummary);
-                return true;
+                return PrintDelivery.Sent;
             }
 
-            NetworkPrintResult result = await RawNetworkPrinter.SendWithStatusAsync(host, port, zpl);
+            NetworkPrintResult result = await RawNetworkPrinter.SendWithStatusAsync(host, port, job);
             StatusText = result.Delivery switch
             {
                 PrintDelivery.NotSent => result.Before is { } before
@@ -127,12 +127,12 @@ public partial class NetworkPrinterViewModel : ViewModelBase
                     ? Localizer.F("NetPrint.SentAfter", endpoint, jobSummary, DescribeStatus(after))
                     : Localizer.F("NetPrint.SentAfterUnknown", endpoint, jobSummary, result.Error)
             };
-            return result.Delivery == PrintDelivery.Sent;
+            return result.Delivery;
         }
         catch (Exception ex)
         {
             StatusText = Localizer.F("NetPrint.SendFailed", endpoint, ex.Message);
-            return false;
+            return PrintDelivery.NotSent;
         }
         finally
         {

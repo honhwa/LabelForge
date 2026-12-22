@@ -5,7 +5,7 @@
         x:Class="LabelForge.App.Views.PrintLogWindow"
         Title="{loc:T PrintLog.Title}"
         Width="760" Height="480"
-        MinWidth="560" MinHeight="340"
+        MinWidth="680" MinHeight="340"
         WindowStartupLocation="CenterOwner"
         Icon="/Assets/labelforge.ico"
         Background="{DynamicResource AppPanelBackground}">
@@ -22,25 +22,31 @@
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="printing:PrintLogEntry">
                     <Grid ColumnDefinitions="150,*,140,60,90" ColumnSpacing="8" Margin="2,3">
-                        <TextBlock Grid.Column="0" Text="{Binding TimestampUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}"
+                        <TextBlock Grid.Column="0" Text="{Binding LocalTime, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}"
                                    FontFamily="Consolas,Menlo,Monospace" FontSize="11" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Spacing="1">
                             <TextBlock Text="{Binding DocumentDisplay}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Source}" FontSize="10" Opacity="0.65" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Source}" FontSize="10" Opacity="0.65" />
+                                <TextBlock Text="{loc:T PrintLog.Uncertain}" FontSize="10" FontWeight="SemiBold"
+                                           IsVisible="{Binding Uncertain}" />
+                            </StackPanel>
                         </StackPanel>
                         <TextBlock Grid.Column="2" Text="{Binding Printer}" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="3" Text="{Binding Copies, StringFormat='{}x{0}'}" FontSize="11" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding CopiesDisplay}" FontSize="11" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="4" Text="{Binding ShortHash}" FontFamily="Consolas,Menlo,Monospace" FontSize="11" Opacity="0.75" VerticalAlignment="Center" />
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-            <TextBlock Name="StatusLabel" Grid.Column="0" VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
-            <Button Name="OpenButton" Grid.Column="1" Content="{loc:T Common.Open}" Click="OnOpenClick" IsEnabled="False" Padding="12,5" />
-            <Button Name="ReprintButton" Grid.Column="2" Content="{loc:T PrintLog.Reprint}" Click="OnReprintClick" IsEnabled="False" Padding="12,5" />
-            <Button Grid.Column="3" Content="{loc:T Common.Close}" Click="OnCloseClick" Padding="12,5" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Name="StatusLabel" Grid.Column="0" VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
+            <Button Name="ViewButton" Grid.Column="1" Content="{loc:T PrintLog.View}" Click="OnViewClick" IsEnabled="False" Padding="12,5"
+                    ToolTip.Tip="{loc:T PrintLog.View.Tip}" />
+            <Button Name="OpenButton" Grid.Column="2" Content="{loc:T PrintLog.OpenFile}" Click="OnOpenClick" IsEnabled="False" Padding="12,5" />
+            <Button Name="ReprintButton" Grid.Column="3" Content="{loc:T PrintLog.Reprint}" Click="OnReprintClick" IsEnabled="False" Padding="12,5" />
+            <Button Grid.Column="4" Content="{loc:T Common.Close}" Click="OnCloseClick" Padding="12,5" />
         </Grid>
     </Grid>
 </Window>

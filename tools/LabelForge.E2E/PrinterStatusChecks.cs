@@ -49,7 +49,8 @@ internal static class PrinterStatusChecks
             var flyout = (Flyout)button.Flyout!;
             flyout.ShowAt(button);
             Pump();
-            var scroll = (ScrollViewer)flyout.Content!;
+            var content = (Control)flyout.Content!;
+            var scroll = content as ScrollViewer ?? ((DockPanel)content).Children.OfType<ScrollViewer>().Single();
             var panel = (StackPanel)scroll.Content!;
             var controls = panel.GetVisualDescendants().ToArray();
             var hostInput = controls.OfType<TextBox>().Single(t => t.PlaceholderText == "192.168.0.50");
@@ -60,7 +61,7 @@ internal static class PrinterStatusChecks
             try
             {
                 check($"{name} checks printer status by default", statusToggle.IsChecked == true);
-                check($"{name} print panel fits a 640-pixel window", scroll.Bounds.Height > 0 && scroll.Bounds.Height <= 540);
+                check($"{name} print panel fits a 640-pixel window", scroll.Bounds.Height > 0 && content.Bounds.Height <= 540);
                 printer.Host = "";
                 Wait(send.ExecuteAsync(null));
                 check($"{name} prompts for a printer address", printer.StatusText == "Enter the printer address first");
