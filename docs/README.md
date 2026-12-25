@@ -1,34 +1,31 @@
 # LabelForge documentation
 
-Start with [Project status](STATUS.md) for the current implementation and verified
-baseline. Read [Roadmap](ROADMAP.md) for the planned work order and completion criteria.
+For the next change, start with the [roadmap](ROADMAP.md). To check what a
+download or source build actually does, start with [project status](STATUS.md).
 
-| Document | Purpose |
+## Current documents
+
+| Question | Where to look |
 | --- | --- |
-| [Project status](STATUS.md) | Implemented behavior, verification, Git/release state and limits |
-| [Roadmap](ROADMAP.md) | Planned features, release work order and deferred items |
-| [Development guide](DEVELOPMENT.md) | Architecture, build, tests, Git workflow and packaging |
-| [Changelog](../CHANGELOG.md) | User-visible changes since the last tagged version |
-| [0.4.0 release notes draft](RELEASE-NOTES-0.4.0-DRAFT.md) | Proposed announcement and installation preflight; not published |
-| [Validation record](RELEASE-VALIDATION.md) | Native/package results, checksums and remaining release gates |
-| [Code signing and verification](CODE-SIGNING.md) | Release verification (`gh attestation verify`, checksums), workflow signing hooks and Authenticode setup |
-| [Security policy](../SECURITY.md) | Vulnerability reporting, release verification/signing policy and privacy policy |
-| [Application README](../README.md) | Overview, screenshots and quick start |
-| [Feature reference](FEATURES.md) | Detailed designer, viewer, template, export and printing behavior |
-| [Third-party notices](../THIRD-PARTY-NOTICES.md) | Bundled dependency and font licenses |
-| [Native QA guide](../tools/LabelForge.NativeQA/README.md) | Isolated native editor, actual display-scaling records and bootstrap checks |
+| What comes next and how will we know it works? | [Roadmap](ROADMAP.md) |
+| What is released, what is on main and what still needs verification? | [Project status](STATUS.md) |
+| What changed in a particular version? | [Changelog](../CHANGELOG.md) and [published releases](https://github.com/HenriqueRicieri/LabelForge/releases) |
+| How do I install or use the app? | [Quick start](../README.md) and [feature reference](FEATURES.md) |
+| How do I build, test and package it? | [Development guide](DEVELOPMENT.md), [native QA](../tools/LabelForge.NativeQA/README.md) and [AI evaluations](evals/README.md) |
+| How do I verify a download or report a concern? | [Code signing and verification](CODE-SIGNING.md) and [security policy](../SECURITY.md) |
+| Why is the renderer in the repository? | [Renderer decision](adr/0001-renderer-independence.md) and [third-party notices](../THIRD-PARTY-NOTICES.md) |
 
-## Documentation policy
+## Historical records
 
-These documents are versioned and safe to publish. Status snapshots name a source
-commit and verification date. Roadmap items stay planned until evidence closes them.
+The [Windows validation record](RELEASE-VALIDATION.md) and
+[draft notes](RELEASE-NOTES-0.4.0-DRAFT.md) describe the unpublished `0.4.0`
+candidate. Its checksums, results and outstanding checks belong to that build.
 
-The local files `PLAN.md`, `IMPROVEMENTS.md`, `AI-PLAN.md`, `CONVENTIONS.md`,
-`docs/archive/`, and the root `CLAUDE.md` remain gitignored. They retain active
-local planning, technical notes, implementation history and private development
-context. Public docs must not link to those files as though a clean clone contains them.
+## Keeping the plan current
 
-When behavior changes, update the README and changelog, then status and roadmap if
-their conclusions change. Refresh local records too. Keep customer labels, screenshots
-of customer content, machine paths and credentials out of published documentation.
-Use synthetic examples for shared evidence.
+Keep open work and acceptance checks in the roadmap. When a change lands,
+move its user-visible result to the changelog and update the dated status
+with the tested revision, evidence and remaining limits. Distinguish source
+builds, release packages and physical checks. Link each new candidate record
+from status. Use synthetic examples in public documentation. Keep private
+labels, internal notes, machine paths and credentials out of the repository.

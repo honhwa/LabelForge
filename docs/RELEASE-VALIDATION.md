@@ -1,5 +1,9 @@
 # Windows release candidate validation
 
+> Historical record of the unpublished October 2026 candidate. See
+> [project status](STATUS.md) for current builds and the [roadmap](ROADMAP.md)
+> for current release checks.
+
 Updated 2026-10-25. Candidate version: `0.4.0`. Native workflow evidence was
 collected on `450b1df`; recovery contrast was validated on `d63901b`. The latest
 unsigned candidate is built from `a774020`, the merge of the October audit fixes,

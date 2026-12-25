@@ -1,5 +1,9 @@
 # LabelForge 0.4.0 release notes (draft)
 
+> Historical record of the unpublished October 2026 candidate. See
+> [project status](STATUS.md) for current builds and the [roadmap](ROADMAP.md)
+> for current release checks.
+
 This is a draft for review. Version 0.4.0 has not been published, signed or connected to
 an update feed. The latest local unsigned candidate was built from
 [`a774020`](https://github.com/HenriqueRicieri/LabelForge/commit/a77402064a824c0f1a15ef56c08deb0debbdde99)

@@ -12,8 +12,8 @@ dotnet test LabelForge.sln --configuration Release --no-build --verbosity minima
 dotnet run --project src/LabelForge.App
 ```
 
-The solution contains Core, App and unit tests. The E2E harness, native QA and
-benchmark tools live outside the solution and need separate builds.
+The solution includes Core, App, ZplEngine, Ai, Mcp and unit tests. Build the
+E2E harness, native QA, evaluation and benchmark tools separately.
 
 ## Code map
 
@@ -26,6 +26,9 @@ benchmark tools live outside the solution and need separate builds.
 | `src/LabelForge.Core/Io`, `Imaging`, `Export` | Storage, ZPL import/encoding, graphics and exports |
 | `src/LabelForge.Core/Templating`, `Fields`, `Starters` | Markers, catalogs and density-aware starters |
 | `src/LabelForge.Core/Printers`, `Printing`, `Media` | Printer/stock definitions, jobs and transports |
+| `src/LabelForge.ZplEngine` | In-repository offline ZPL renderer |
+| `src/LabelForge.Ai`, `src/LabelForge.Mcp` | Document operations and offline MCP server |
+| `src/LabelForge.App/Localization`, `Resources` | Language selection and localized strings |
 | `src/LabelForge.App/ViewModels` | Commands and observable editor state |
 | `src/LabelForge.App/Views`, `Controls` | Layout, focus, canvas input and rendering |
 | `src/LabelForge.App/Services` | Settings, recovery, clipboard and file association |
@@ -36,8 +39,8 @@ benchmark tools live outside the solution and need separate builds.
 | `scripts` | Packaging, catalog export and driver fixture capture |
 
 App dependencies include Avalonia 12.1.0, AvaloniaEdit 12.0.0, CommunityToolkit.Mvvm
-8.4.2 and Velopack 1.2.0. Core uses BinaryKits.Zpl.Viewer 1.3.1. Project files are
-the authority for package versions; planning-era versions are historical.
+8.4.2 and Velopack 1.2.0. Core references [LabelForge.ZplEngine](adr/0001-renderer-independence.md).
+Check the project files for exact package versions.
 
 ## Boundaries to preserve
 
@@ -67,8 +70,10 @@ the authority for package versions; planning-era versions are historical.
   Font 0's pinned preview typeface remains a substitute.
 - Preview uses our generator and `IZplRenderer`, off the UI thread, with one active
   render and the latest waiting request. Keep network rendering out of the default path.
-- Marker parsing uses the shared scanner and configurable delimiters. Preserve marker
-  contents through import/encoding/export. Output is UTF-8 without a BOM.
+- Marker parsing uses the shared scanner and configurable delimiters. Preserve
+  markers on template save and normal Designer print. A Designer test print
+  fills preview values. Direct Reprint sends stored bytes. Test these paths
+  separately, including legacy encodings.
 - Printing and print-job export share a builder. TCP readback is a status snapshot;
   successful byte delivery is not confirmation that a physical label printed.
 - Ruler labels cache `TextLayout` objects, bounded to 128 entries with disposal on
@@ -99,8 +104,9 @@ The experimental Designer layout uses the same document and commands. Set
 `LABELFORGE_HYBRID=1` in the app process environment to try it. Restart without
 the variable to restore the default layout. The split view puts Elements on the
 left and generated ZPL below the canvas. Use **View > Stack panels on the right**
-to move Elements back to the inspector. The harness enables the layout only for
-the `hybrid` scenario.
+to move Elements back to the inspector. Use `hybrid` by itself or before `data-context`
+or `diagnostics` to exercise the split layout in the harness. Additional
+focused modes include `localization`, `print-jobs` and `unsaved-changes`.
 
 CI runs eleven UI jobs alongside build-and-test. The recovery contrast checks are
 included in ui-layout; recovery-ui runs just those six checks. The workflow runs on pushes
@@ -172,7 +178,8 @@ Future installs/reinstalls use the separated data directory.
 Run Setup and test `.lfl` opening from ordinary Explorer. A packaged development
 host can expose a different filesystem or registry view. Confirm the installed
 app's source version in Windows file properties and record the launched process
-path. See the [candidate validation](RELEASE-VALIDATION.md) for the current results.
+path. The [0.4.0 validation record](RELEASE-VALIDATION.md) is a historical
+example. See [project status](STATUS.md) for the reviewed revision.
 
 The script uses a self-contained win-x64 publish with trimming disabled. Install
 the Velopack CLI once if absent, then pass the intended release version:
@@ -183,8 +190,9 @@ powershell -ExecutionPolicy Bypass -File scripts/pack-windows.ps1 -Version x.y.z
 ```
 
 Replace `x.y.z` with the chosen version. Output goes to `artifacts/publish/win-x64`
-and `artifacts/releases`. Omitting `-Version` uses the app project's version, currently
-`0.4.0`. An override is applied to both the app publish and package. The publish includes
+and `artifacts/releases`. Omitting `-Version` uses the version in
+[the app project](../src/LabelForge.App/LabelForge.App.csproj). An override
+applies to the app publish and package. The publish includes
 the project license, font OFL and the `licenses` directory. Packaging checks the
 published dependency versions against [the reviewed inventory](../licenses/manifest.json)
 and verifies the original notice bytes before running Velopack. To check an existing
@@ -192,9 +200,9 @@ publish, run `scripts/check-third-party-notices.ps1 -PublishDirectory <publish-f
 Update the inventory and source texts when a dependency changes. Git preserves the
 upstream text bytes; avoid line-ending conversion when editing those files.
 
-The current inventory covers 28 runtime packages, including the self-contained .NET
-runtime, and two embedded fonts. A separate native inventory covers 277 locked
-Windows dependency entries and the exact WebView2 static loader. Packaging verifies
+The inventory covers runtime packages, the self-contained .NET runtime and
+embedded fonts. A separate native inventory covers Windows dependencies
+and the exact WebView2 static loader. Packaging verifies
 the pinned vpk 1.2.0 packer and its three x86 helper inputs, then calls that verified
 entry point directly; a newer global shim does not select a different packer.
 `-VelopackDirectory` accepts an extracted reviewed tool package when needed.
@@ -204,10 +212,10 @@ release-date Rust notices are supplemental. See [third-party notices](../THIRD-P
 Velopack rejects versions already present in its output directory. To rebuild a local
 candidate, use a fresh folder with `-OutputDirectory artifacts/releases/candidate-name`.
 Relative output paths resolve from the repository root; previous packages are preserved.
-Record the source commit and checksums in [release validation](RELEASE-VALIDATION.md).
-Building packages does not validate
-installation/upgrade or publish anything. Follow the [roadmap](ROADMAP.md)
-before describing a build as a distributed release.
+Record the source commit, checksums, CI run and install results in a dated
+candidate record linked from [status](STATUS.md). Building a package leaves
+installation, upgrade and publication as separate steps. Follow the
+[release checks](ROADMAP.md#release-checks) for the candidate.
 
 Setup shows `scripts/installer-splash.png` while it installs. It is generated from
 the app icon by `scripts/make-installer-splash.ps1`; rerun that script after the
@@ -215,19 +223,13 @@ icon or the name changes and commit the new image.
 
 ### Updates
 
-Help > Check for Updates uses Velopack's `GithubSource` against this repository's
-GitHub Releases (stable releases only) and only in an installed copy; a build or
-portable folder says so without contacting the network. Nothing checks at startup.
-An available update asks before it restarts and goes through the unsaved-changes
-question first. To make a release reachable, publish the packages Velopack produced
-for that version to a GitHub release, for example:
+Installed copies check stable GitHub Releases silently at startup at most
+once per 24 hours when `Help > Check for updates on startup` is enabled.
+`Help > Check for Updates` requests a check on demand. Portable and
+development builds skip the update service. The app asks before restarting
+and checks for unsaved work. The harness uses a fake source (`UpdateChecks`).
 
-```powershell
-vpk upload github --repoUrl https://github.com/HenriqueRicieri/LabelForge `
-    --outputDir artifacts/releases/<candidate-folder> --tag v<x.y.z> `
-    --releaseName "LabelForge <x.y.z>" --publish --token <github-token>
-```
-
-The installed app compares its version with the newest published release, so the
-release must carry the `RELEASES`, `releases.win.json` and `.nupkg` files from the
-same output folder. The harness substitutes a fake source (`UpdateChecks`).
+A `v*` tag triggers the [release workflow](../.github/workflows/release.yml).
+Manual runs on a branch build a candidate without publishing it. Keep the
+Velopack feed and matching packages from the same build together on the
+release. Verify update detection from an installed copy of the previous version.

@@ -30,6 +30,8 @@ See [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for full verification commands 
 
 ## What works today
 
+This overview describes `main`. For differences from the published Windows build, see [Project status](docs/STATUS.md) and the [unreleased changes](CHANGELOG.md#unreleased).
+
 ### Visual designer
 
 - On `main`, select at least three movable items to distribute them horizontally or vertically. A group counts as one item. Locking any member keeps the group fixed.
@@ -48,7 +50,7 @@ See [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for full verification commands 
 
 - Designer and Viewer each mark unsaved edits with an asterisk. Closing the window checks both tabs. Opening a file, a capture or a history entry prompts before replacing edited work.
 - Syntax-highlighted ZPL editor with hover explanations for standard commands, offline `^`/`~` command and `##` catalog/modifier autocomplete (`Ctrl+Space`), lossless one-click `Format` (undoable with `Ctrl+Z`), `Save`/`Save As` (`Ctrl+S`), and clickable `Go to line...` diagnostics.
-- Live offline rendering through the internal SkiaSharp-backed `LabelForge.ZplEngine`, auto-sizing from `^PW`/`^LL`, multi-label `^XA` block selector, exact-physical-size PNG and PDF export, and CSV row preview (`Data...` with template CSV export).
+- Live offline rendering through the internal SkiaSharp-backed `LabelForge.ZplEngine`, auto-sizing from `^PW`/`^LL`, multi-label `^XA` block selector, PNG and PDF export, and CSV row preview (`Data...` with template CSV export).
 - One-click switching between `Open in Viewer` and `Edit in Designer`, plus `File > Import ZPL` and graphics extraction from existing ZPL files.
 - On `main`, Ctrl-click rows in Elements to toggle objects or Shift-click for a range. Click a field in Generated ZPL or press Enter at the caret to select it. Hold Ctrl to add or remove the field and its group. F2 opens Properties for a single selection. Esc clears the Elements search without clearing the selection.
 - On `main`, the Designer **Data** tab shows the preview file and record. To reuse them across labels, expand **CSV record preview** and select **Keep this CSV when switching labels**. Loading another CSV resets this choice. PNG and PDF exports use the selected row and label size at the start of each export.
@@ -70,27 +72,28 @@ See [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for full verification commands 
 - Counters (`^SN` serialization or host-expanded print jobs), PC and printer-clock (`^FC`) date/time variables, imported field catalogs and script signature completion, and a searchable quick-insert palette in the Data tab.
 - Designer CSV record browser (UTF-8 and Windows-1252/CP1252), template CSV export, saved test-data scenarios (`Record 1 / N`, `Check all rows`), and per-label job settings (`^PQ`, `^MD`, `^PR`).
 - Embedded catalog of 797 Zebra media specs plus custom presets, 203/300/600 dpi printer profiles with `~HI` firmware identification and firmware-gated warnings, UTF-8 (`^CI28`) or Legacy CP850 (`^CI0` + `^FH_`) encoding, and die-cut or continuous rolls.
-- TCP 9100 and Windows `RAW` spooler printing with pre/post status checks, label total before sending, optional per-job `Test print` with preview values and a draft stamp, local print log with exact reprints (`File > Print Log...`), atomic `.lfl` saves, crash recovery snapshots, and rotating local crash logs (`Help > Open Logs Folder`, `Help > Copy Diagnostic Info`).
+- TCP 9100 printing with status checks, Windows `RAW` queues in Designer and the CLI, label totals before sending, optional Designer `Test print` with preview values and a draft stamp, local print log with direct reprints (`File > Print Log...`), atomic `.lfl` saves, crash recovery snapshots, and rotating local crash logs (`Help > Open Logs Folder`, `Help > Copy Diagnostic Info`).
 
 See [Feature reference](docs/FEATURES.md) for gestures, shortcuts, encoding details, GS1 validation, dithering modes, and print safety checks.
 
 ## Status
 
-Active desktop application with automated Windows releases via Velopack (latest release `v0.10.0`). On `main`, the suite runs 1,730 Release unit tests (`-warnaserror`), 25/25 deterministic AI evals, and twelve CI jobs covering build, tests, and eleven headless Avalonia UI regression scenarios.
+The [Windows release v0.10.0](https://github.com/HenriqueRicieri/LabelForge/releases/tag/v0.10.0) has an English UI. On `main`, choose English, Brazilian Portuguese or Spanish under `View > Language`.
 
-Physical thermal printer output remains unverified because hardware is not available locally. Offline ZXing decode confirms bitmap readability and payload structure, not thermal print contrast or ANSI barcode grade.
-
-See [Project status](docs/STATUS.md) for verification details, [Release validation](docs/RELEASE-VALIDATION.md) for native scaling records, [Roadmap](docs/ROADMAP.md) for open work, [Changelog](CHANGELOG.md) for history, and [Documentation](docs/README.md) for the full index.
+See [Project status](docs/STATUS.md) for verified revisions and known issues, the [roadmap](docs/ROADMAP.md) for priorities, and the [documentation index](docs/README.md) for guides and historical records.
 
 ## Current limits
 
 - ZPL-to-model import covers `^FB`/`^TB` text blocks, `^FR` reverse fields, `^SN` counters, `^FC` printer-clock fields, built-in fonts `0` and `A`-`H`, barcodes, shapes, and embedded graphics. Downloaded fonts and stored formats (`^DF`/`^XF`) are not yet supported; unsupported fonts fall back to font `0` with a warning, and printer-resident graphics cannot be recovered from a source file.
 - Preview samples, counters, and date/time sources work today, while per-variable operator prompts (pick lists, masks, length rules) and printer-stored formats (`^DF`/`^XF`) remain deferred.
-- The UI ships in English only, and Windows is the only validated and packaged platform so far.
+- Windows is the only packaged platform. Physical printer and scanner validation remains open. Offline barcode decoding checks the bitmap.
+- In Viewer, clear or reload the CSV after opening a document and verify all formats before sending. Check values containing `^FH` escape sequences and wait for a PDF export to finish before resizing. See [known issues and precautions](docs/STATUS.md#known-issues-and-precautions).
 
 ## Command-line printing and batch export
 
-LabelForge runs headless for scripted printing and CSV batch jobs. Every CSV row is validated before any ZPL is written or sent:
+**Use a separate output file.** If `--output` points to the input project, ZPL template or CSV, export can overwrite it and still return success.
+
+LabelForge runs headless for scripted printing and CSV batch jobs. It validates CSV rows before writing or sending ZPL.
 
 ```powershell
 LabelForge.App.exe print label.lfl --printer tcp:192.168.1.50:9100 --data rows.csv --copies 2
@@ -122,7 +125,7 @@ Deterministic C# eval results (25 synthetic, photo-reconstruction, and adversari
 - Avalonia UI 12 desktop shell with MVVM via CommunityToolkit.Mvvm
 - AvaloniaEdit with a custom ZPL syntax highlighter and completion window for the viewer
 - Internal MIT-derived, SkiaSharp-backed `LabelForge.ZplEngine` behind a swappable `IZplRenderer` interface (zero `SixLabors.ImageSharp` dependency)
-- SkiaSharp 3 for rendering and exact-physical-size PDF export
+- SkiaSharp 3 for rendering and PDF export
 
 The label document model and ZPL generator are maintained directly in `LabelForge.Core`, keeping rendering isolated behind `IZplRenderer`.
 

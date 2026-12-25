@@ -1,14 +1,18 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-21.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-25.
 
 ## Unreleased
+
+### Interface languages
+
+- Choose English, Brazilian Portuguese or Spanish under `View > Language`.
 
 ### Printing
 
 - A Designer test print fills the markers with the values on the canvas, from
-  the samples or the selected CSV record. Ordinary prints, exports and saved
-  files keep the markers.
+  the samples or the selected CSV record. Ordinary Designer prints and saved
+  ZPL templates keep the markers.
 - The print panel states how many labels the job prints before you send it,
   adding every `^PQ` in the file, and says when fields will print as markers.
 - Reprint sends the same bytes as the first time, even if the file changed
@@ -558,12 +562,12 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-21.
   restored the app registration and `.lfl` launch. The full per-layout workflow,
   pristine user-profile installation and legacy upgrade checks remain open.
 
-## Tagged versions
+## Earlier tags
 
 | Tag | Date | Reference |
 | --- | --- | --- |
 | `v0.3.0` | 2026-07-13 | [Source](https://github.com/HenriqueRicieri/LabelForge/tree/v0.3.0) |
 | `v0.2.0` | 2026-07-10 | [Source](https://github.com/HenriqueRicieri/LabelForge/tree/v0.2.0) |
 
-No GitHub releases were listed during the audit. See [Project status](docs/STATUS.md)
-for current verification and release limits.
+See [published releases](https://github.com/HenriqueRicieri/LabelForge/releases)
+and [project status](docs/STATUS.md) for the current distribution and verification record.
