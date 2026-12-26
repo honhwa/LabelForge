@@ -150,15 +150,16 @@ public partial class ViewerViewModel : ViewModelBase
 
     /// <summary>Raised when the user asks to import raw ZPL (from the editor or a virtual
     /// printer capture) into the visual Designer.</summary>
-    public event Action<string, string>? ImportIntoDesignerRequested;
+    public event Action<string, string, DocumentSources>? ImportIntoDesignerRequested;
 
     [RelayCommand]
     private void ImportIntoDesigner() =>
-        ImportIntoDesignerRequested?.Invoke(ZplText ?? string.Empty, DocumentName ?? "viewer.zpl");
+        ImportIntoDesignerRequested?.Invoke(ZplText ?? string.Empty, DocumentName ?? "viewer.zpl", Sources);
 
     /// <summary>Loads the Designer's current generated ZPL, label dimensions, and density
     /// straight into the Viewer without writing a temporary file.</summary>
-    public void OpenFromDesigner(string zpl, decimal widthMm, decimal heightMm, int dpmm, string documentName)
+    public void OpenFromDesigner(string zpl, decimal widthMm, decimal heightMm, int dpmm, string documentName,
+        DocumentSources? sources = null)
     {
         _suppressSizeRender = true;
         SelectedDensity = Densities.FirstOrDefault(d => d.Dpmm == dpmm) ?? Densities[0];
@@ -174,6 +175,7 @@ public partial class ViewerViewModel : ViewModelBase
 
         _suppressSizeRender = false;
         LoadZpl(zpl ?? string.Empty);
+        _derivedFrom = sources ?? DocumentSources.Empty;
         DocumentName = string.IsNullOrWhiteSpace(documentName) ? Localizer.T("Viewer.DesignerLabel") : documentName;
     }
 
@@ -228,6 +230,12 @@ public partial class ViewerViewModel : ViewModelBase
     }
 
     private string? _openedFilePath;
+    private byte[]? _savedBytes;
+    private bool _convertsOnSave;
+    private string? _csvPath;
+    private DocumentSources _derivedFrom = DocumentSources.Empty;
+    public DocumentSources Sources => _derivedFrom.Including(_openedFilePath).Including(_csvPath);
+    internal SaveConflictException? SaveConflict { get; private set; }
     private readonly LabelForge.Core.Printing.PrintLogStore _printLogs;
     private readonly Func<bool> _keepPrintLogZpl;
     private readonly Func<IReadOnlyList<FieldSuggestionItem>>? _fieldCompletions;
@@ -271,7 +279,7 @@ public partial class ViewerViewModel : ViewModelBase
         try
         {
             CsvTable table = CsvTable.LoadFile(path);
-            return ApplyLoadedCsv(table, Path.GetFileName(path));
+            return ApplyLoadedCsv(table, Path.GetFileName(path), Path.GetFullPath(path));
         }
         catch (Exception ex)
         {
@@ -296,7 +304,7 @@ public partial class ViewerViewModel : ViewModelBase
         }
     }
 
-    private bool ApplyLoadedCsv(CsvTable table, string sourceName)
+    private bool ApplyLoadedCsv(CsvTable table, string sourceName, string? path = null)
     {
         if (table.Rows.Count == 0)
         {
@@ -305,6 +313,7 @@ public partial class ViewerViewModel : ViewModelBase
         }
 
         _csvTable = table;
+        _csvPath = path;
         _csvRecordIndex = 0;
         CsvSourceName = sourceName;
         NotifyCsvChanged();
@@ -342,6 +351,7 @@ public partial class ViewerViewModel : ViewModelBase
     private void ClearCsv()
     {
         _csvTable = null;
+        _csvPath = null;
         _csvRecordIndex = -1;
         CsvSourceName = string.Empty;
         NotifyCsvChanged();
@@ -367,11 +377,40 @@ public partial class ViewerViewModel : ViewModelBase
     public Task<bool> SaveFileAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return SaveAsync(Path.GetFileName(path), path, bytes => AtomicFile.WriteAllBytesAsync(path, bytes));
+        return SaveAsync(Path.GetFileName(path), path, null);
     }
 
     public Task<bool> SaveStreamAsync(string name, Func<Task<Stream>> openWrite) =>
-        SaveAsync(name, null, bytes => WriteStreamAsync(openWrite, bytes));
+        SaveAsync(name, null, openWrite);
+
+    private Task SaveLocalAsync(string path, byte[] bytes, string text)
+    {
+        bool inPlace = _openedFilePath is { } opened && FileIdentity.SamePath(path, opened);
+        DocumentSources sources = inPlace ? _derivedFrom.Including(_csvPath) : Sources;
+        byte[]? baseline = _savedBytes;
+        bool converts = _convertsOnSave || (_recovered && !ZplTextFile.StaysLatin1(text));
+        return AtomicFile.WriteAllBytesAsync(path, bytes, beforeCommit: () =>
+        {
+            sources.CheckDestination(path);
+            if (!inPlace) return;
+
+            // Same length and timestamp do not guarantee this is still our version.
+            if (!File.Exists(path))
+            {
+                throw new SaveConflictException("SaveConflict.Deleted");
+            }
+
+            if (baseline is null || !File.ReadAllBytes(path).AsSpan().SequenceEqual(baseline))
+            {
+                throw new SaveConflictException("SaveConflict.Changed", allowReload: true);
+            }
+
+            if (converts)
+            {
+                throw new SaveConflictException("SaveConflict.Encoding");
+            }
+        });
+    }
 
     internal static async Task WriteStreamAsync(Func<Task<Stream>> openWrite, byte[] bytes)
     {
@@ -390,7 +429,7 @@ public partial class ViewerViewModel : ViewModelBase
         await stream.FlushAsync();
     }
 
-    private async Task<bool> SaveAsync(string name, string? path, Func<byte[], Task> write)
+    private async Task<bool> SaveAsync(string name, string? path, Func<Task<Stream>>? openWrite)
     {
         if (_saving)
         {
@@ -398,18 +437,34 @@ public partial class ViewerViewModel : ViewModelBase
         }
 
         _saving = true;
+        SaveConflict = null;
         int session = _session;
         string text = ZplText;
         bool recovered = _recovered;
         try
         {
-            await write(ZplTextFile.ToBytes(text, recovered));
+            byte[] bytes = ZplTextFile.ToBytes(text, recovered);
+            if (path is not null)
+            {
+                path = Path.GetFullPath(path);
+                await SaveLocalAsync(path, bytes, text);
+            }
+            else
+            {
+                await WriteStreamAsync(openWrite!, bytes);
+            }
             if (session != _session)
             {
                 return false;
             }
 
             _savedText = text;
+            if (_openedFilePath is { } previous && (path is null || !FileIdentity.SamePath(previous, path)))
+            {
+                _derivedFrom = _derivedFrom.Including(previous);
+            }
+            _savedBytes = path is null ? null : bytes;
+            _convertsOnSave = false;
             _openedFilePath = path;
             DocumentName = name;
             _recovered = recovered && ZplTextFile.StaysLatin1(text);
@@ -422,6 +477,7 @@ public partial class ViewerViewModel : ViewModelBase
         {
             if (session == _session)
             {
+                SaveConflict = ex as SaveConflictException;
                 StatusText = Localizer.F("Viewer.SaveError", name, ex.Message);
             }
 
@@ -579,7 +635,8 @@ public partial class ViewerViewModel : ViewModelBase
                     LoadCapturedJob(job);
                 }
             },
-            importToDesigner: job => ImportIntoDesignerRequested?.Invoke(job.Decode().Text, $"capture-{job.Id}.zpl"),
+            importToDesigner: job => ImportIntoDesignerRequested?.Invoke(
+                job.Decode().Text, $"capture-{job.Id}.zpl", DocumentSources.Empty),
             compareWithCurrent: job => _ = CompareWithZplAsync(job.Decode().Text, $"capture-{job.Id}.zpl"));
         SelectedDensity = Densities[0];
         Localizer.Instance.LanguageChanged += OnLanguageChanged;
@@ -594,6 +651,10 @@ public partial class ViewerViewModel : ViewModelBase
     {
         _session++;
         _openedFilePath = null;
+        _derivedFrom = DocumentSources.Empty;
+        _savedBytes = null;
+        _convertsOnSave = false;
+        SaveConflict = null;
         DocumentName = null;
         _savedText = zpl;
         SelectedLabelIndex = 0;
@@ -635,8 +696,13 @@ public partial class ViewerViewModel : ViewModelBase
 
         try
         {
-            LoadZplRead(LabelForge.Core.Io.ZplTextFile.ReadFile(path));
+            path = Path.GetFullPath(path);
+            byte[] bytes = File.ReadAllBytes(path);
+            ZplTextRead read = ZplTextFile.Read(bytes);
+            LoadZplRead(read);
             _openedFilePath = path;
+            _savedBytes = bytes;
+            _convertsOnSave = !ZplTextFile.ToBytes(read.Text, read.Recovered).AsSpan().SequenceEqual(bytes);
             DocumentName = Path.GetFileName(path);
             return DocumentName;
         }

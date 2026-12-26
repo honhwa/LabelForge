@@ -169,7 +169,7 @@ public partial class DesignerView
         try
         {
             ZplTextRead read = await ZplTextFile.ReadFileAsync(path);
-            vm.ImportZplDocument(read.Text, Path.GetFileName(path));
+            vm.ImportZplDocument(read.Text, Path.GetFileName(path), DocumentSources.Empty.Including(path));
         }
         catch (Exception ex)
         {
@@ -388,7 +388,7 @@ public partial class DesignerView
             // void handler, where it would take the app down with it.
             try
             {
-                await LabelForge.Core.Io.ZplTextFile.WriteFileAsync(path, vm.GeneratedZpl);
+                await vm.Sources.WriteExportAsync(path, LabelForge.Core.Io.ZplTextFile.ToBytes(vm.GeneratedZpl));
                 vm.StatusText = Localizer.F("Status.Exported", Path.GetFileName(path));
             }
             catch (Exception ex)
@@ -430,7 +430,7 @@ public partial class DesignerView
         try
         {
             LabelForge.Core.Zpl.PrintJobResult job = vm.BuildPrintJob();
-            await LabelForge.Core.Io.ZplTextFile.WriteFileAsync(path, job.Zpl);
+            await vm.Sources.WriteExportAsync(path, LabelForge.Core.Io.ZplTextFile.ToBytes(job.Zpl));
 
             // A run that fell back from a printer-side feature says so here as well as at
             // print time, since this file is the thing someone will read later.
@@ -465,8 +465,9 @@ public partial class DesignerView
         {
             try
             {
+                DocumentSources sources = vm.Sources;
                 byte[] pdf = await vm.RenderPdfAsync();
-                await File.WriteAllBytesAsync(path, pdf);
+                await sources.WriteExportAsync(path, pdf);
                 vm.StatusText = Localizer.F("Status.Exported", Path.GetFileName(path));
             }
             catch (Exception ex)
@@ -495,8 +496,9 @@ public partial class DesignerView
         {
             try
             {
+                DocumentSources sources = vm.Sources;
                 byte[] png = await vm.RenderPngAsync();
-                await File.WriteAllBytesAsync(path, png);
+                await sources.WriteExportAsync(path, png);
                 vm.StatusText = Localizer.F("Status.Exported", Path.GetFileName(path));
             }
             catch (Exception ex)

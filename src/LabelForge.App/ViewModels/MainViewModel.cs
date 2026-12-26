@@ -52,24 +52,25 @@ public partial class MainViewModel : ViewModelBase
             sharedPrintLogs,
             () => Designer.KeepPrintLogZpl,
             () => Designer.GetViewerFieldCompletions());
-        Viewer.ImportIntoDesignerRequested += async (zpl, name) =>
+        Viewer.ImportIntoDesignerRequested += async (zpl, name, sources) =>
         {
             if (!await CanReplaceDesignerAsync())
             {
                 return;
             }
 
-            Designer.ImportZplDocument(zpl, name);
+            Designer.ImportZplDocument(zpl, name, sources);
             SelectedTab = DesignerTab;
         };
         Designer.OpenInViewerRequested += async (zpl, widthMm, heightMm, dpmm, name) =>
         {
+            DocumentSources sources = Designer.Sources;
             if (!await Viewer.CanReplaceAsync())
             {
                 return;
             }
 
-            Viewer.OpenFromDesigner(zpl, widthMm, heightMm, dpmm, name);
+            Viewer.OpenFromDesigner(zpl, widthMm, heightMm, dpmm, name, sources);
             SelectedTab = ViewerTab;
         };
 

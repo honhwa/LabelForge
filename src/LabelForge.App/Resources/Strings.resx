@@ -2706,6 +2706,27 @@
   <data name="Toolbar.Undo.Tip" xml:space="preserve">
     <value>Undo (Ctrl+Z)</value>
   </data>
+  <data name="SaveConflict.Changed" xml:space="preserve">
+    <value>Another program changed this file. Save a copy to keep your edits. Reload discards your edits and opens the version on disk.</value>
+  </data>
+  <data name="SaveConflict.Copy" xml:space="preserve">
+    <value>Save a copy</value>
+  </data>
+  <data name="SaveConflict.Deleted" xml:space="preserve">
+    <value>The original file is no longer available. Save a copy at a different location.</value>
+  </data>
+  <data name="SaveConflict.Encoding" xml:space="preserve">
+    <value>Saving would change the encoding or remove the byte order mark. Save a separate UTF-8 copy to keep the original intact.</value>
+  </data>
+  <data name="SaveConflict.Reload" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="SaveConflict.Source" xml:space="preserve">
+    <value>This file is a source for the current label. Choose a separate output file.</value>
+  </data>
+  <data name="SaveConflict.Title" xml:space="preserve">
+    <value>Cannot replace {0}</value>
+  </data>
   <data name="Unsaved.DontSave" xml:space="preserve">
     <value>Don't Save</value>
   </data>

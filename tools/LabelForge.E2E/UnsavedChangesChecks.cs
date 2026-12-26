@@ -382,6 +382,137 @@ internal static class UnsavedChangesChecks
         restartedWindow.Close();
         Pump(300);
         restarted.Designer.ShutDown();
+
+        CheckSourceProtection(NewShell("sources"), dir, check);
+    }
+
+    private static void CheckSourceProtection(MainViewModel vm, string dir, Action<string, object?, object?> check)
+    {
+        var window = new MainWindow { DataContext = vm, Width = 1100, Height = 720 };
+        window.Show();
+        vm.SelectedTab = MainViewModel.ViewerTab;
+        Pump(300);
+        var viewer = vm.Viewer;
+        var designer = vm.Designer;
+        string source = Path.Combine(dir, "original.zpl");
+        string copy = Path.Combine(dir, "copy.zpl");
+        const string original = "^XA^CI28^FO1,2^FDcafé^FS^FO1,2^FDcafé^FS^ZZunknown^XZ\n" + TwoLabels;
+        const string edited = original + " ";
+        string external = original.Replace("first", "other", StringComparison.Ordinal);
+        File.WriteAllText(source, original);
+        DateTime stamp = File.GetLastWriteTimeUtc(source);
+        viewer.OpenFile(source);
+        viewer.ZplText = edited;
+        File.WriteAllText(source, external);
+        File.SetLastWriteTimeUtc(source, stamp);
+        Press(window, Key.S, RawInputModifiers.Control, PhysicalKey.S, "s");
+        PumpUntil(() => Prompt(window) is not null || !viewer.IsDirty, 3000);
+        check("sources: Save detects same-length changes even at the same timestamp",
+            Prompt(window) is not null && File.ReadAllText(source) == external, true);
+        Click(Prompt(window), "CancelButton");
+        check("sources: cancelling a conflict preserves both versions",
+            viewer.IsDirty && viewer.ZplText == edited && File.ReadAllText(source) == external, true);
+        Press(window, Key.S, RawInputModifiers.Control, PhysicalKey.S, "s");
+        PumpUntil(() => Prompt(window) is not null || !viewer.IsDirty, 3000);
+        Click(Prompt(window), "DontSaveButton");
+        check("sources: reload reads the external version and resets the baseline",
+            !viewer.IsDirty && viewer.ZplText == external && viewer.OpenedFilePath == source, true);
+
+        bool Finish(Task<bool> task)
+        {
+            PumpUntil(() => task.IsCompleted, 5000);
+            return task.IsCompletedSuccessfully && task.Result;
+        }
+
+        viewer.ZplText = edited;
+        File.WriteAllText(source, original);
+        check("sources: a conflicting direct save is refused",
+            !Finish(viewer.SaveFileAsync(source)) && viewer.IsDirty && File.ReadAllText(source) == original, true);
+        check("sources: a separate copy retains every block, duplicate field, accent and unknown command",
+            Finish(viewer.SaveFileAsync(copy)) && File.ReadAllBytes(copy).SequenceEqual(ZplTextFile.ToBytes(edited))
+            && viewer.OpenedFilePath == copy && File.ReadAllText(source) == original, true);
+        check("sources: Save As remembers the conflicting source",
+            !Finish(viewer.SaveFileAsync(source)) && File.ReadAllText(source) == original, true);
+        viewer.ZplText = original;
+        check("sources: a normal save updates the copy", Finish(viewer.SaveFileAsync(copy))
+            && File.ReadAllText(copy) == original, true);
+        viewer.ZplText = external;
+        check("sources: the next save uses the last successful write", Finish(viewer.SaveFileAsync(copy))
+            && File.ReadAllText(copy) == external, true);
+        File.Delete(copy);
+        viewer.ZplText = edited;
+        check("sources: a deleted file is not silently recreated",
+            !Finish(viewer.SaveFileAsync(copy)) && !File.Exists(copy) && viewer.IsDirty, true);
+
+        File.WriteAllBytes(source, System.Text.Encoding.Latin1.GetBytes("^XA^FDcafé^FS^XZ"));
+        viewer.OpenFile(source);
+        viewer.ZplText = "^XA^FDação^FS^XZ";
+        check("sources: Latin-1 edits that fit still save in place", Finish(viewer.SaveFileAsync(source))
+            && File.ReadAllBytes(source).SequenceEqual(System.Text.Encoding.Latin1.GetBytes(viewer.ZplText)), true);
+
+        foreach (var (name, bytes) in new (string, byte[])[]
+        {
+            ("BOM", [0xef, 0xbb, 0xbf, .. ZplTextFile.ToBytes(original)]),
+            ("UTF-16", [0xff, 0xfe, .. System.Text.Encoding.Unicode.GetBytes(original)]),
+            ("Latin-1", System.Text.Encoding.Latin1.GetBytes("^XA^FDcafé^FS^XZ")),
+        })
+        {
+            File.WriteAllBytes(source, bytes);
+            viewer.OpenFile(source);
+            viewer.ZplText += "^XA^CI28^FD€^FS^XZ";
+            check($"sources: {name} conversion requires a new destination", !Finish(viewer.SaveFileAsync(source))
+                && viewer.IsDirty && File.ReadAllBytes(source).SequenceEqual(bytes), true);
+            check($"sources: {name} conversion can save a UTF-8 copy", Finish(viewer.SaveFileAsync(copy))
+                && File.ReadAllBytes(copy).SequenceEqual(ZplTextFile.ToBytes(viewer.ZplText)), true);
+        }
+
+        File.WriteAllText(source, original);
+        viewer.OpenFile(source);
+        string csv = Path.Combine(dir, "input.csv");
+        File.WriteAllText(csv, "NAME\nMilk\n");
+        viewer.LoadCsvFile(csv);
+        check("sources: Viewer cannot save over the data file",
+            !Finish(viewer.SaveFileAsync(csv)) && File.ReadAllText(csv) == "NAME\nMilk\n", true);
+        viewer.OpenFile(source);
+        viewer.ImportIntoDesignerCommand.Execute(null);
+        Pump(300);
+        designer.SelectedImportedBlock = designer.ImportedBlocks.Last();
+        check("sources: saving a selected format cannot replace the imported original",
+            !Finish(designer.SaveToAsync(source)) && File.ReadAllText(source) == original, true);
+        designer.CloseImportedFileCommand.Execute(null);
+        bool RefusesExport(DocumentSources sources, string destination)
+        {
+            byte[] before = File.ReadAllBytes(destination);
+            var task = sources.WriteExportAsync(destination, ZplTextFile.ToBytes(designer.GeneratedZpl));
+            PumpUntil(() => task.IsCompleted, 5000);
+            return task.Exception?.GetBaseException() is IOException
+                && File.ReadAllBytes(destination).SequenceEqual(before);
+        }
+        check("sources: hiding the block picker still protects the original on export",
+            RefusesExport(designer.Sources, source), true);
+        designer.LoadCsvFile(csv);
+        check("sources: exported templates cannot replace the CSV", RefusesExport(designer.Sources, csv), true);
+        var export = designer.Sources.WriteExportAsync(copy, ZplTextFile.ToBytes(designer.GeneratedZpl));
+        PumpUntil(() => export.IsCompleted, 5000);
+        check("sources: export to a separate path writes the selected format", export.IsCompletedSuccessfully
+            && File.ReadAllText(copy) == designer.GeneratedZpl && File.ReadAllText(source) == original, true);
+        File.WriteAllText(source, original);
+        string native = Path.Combine(dir, "import.lfl");
+        check("sources: the selected format can save as a project", Finish(designer.SaveToAsync(native)), true);
+        byte[] project = File.ReadAllBytes(native);
+        check("sources: export cannot replace the active project", RefusesExport(designer.Sources, native), true);
+        designer.OpenInViewerCommand.Execute(null);
+        Pump(300);
+        check("sources: a round trip between editors keeps the original protected",
+            !Finish(viewer.SaveFileAsync(source)) && File.ReadAllText(source) == original, true);
+        check("sources: generated ZPL cannot replace its native project",
+            !Finish(viewer.SaveFileAsync(native)) && File.ReadAllBytes(native).SequenceEqual(project), true);
+        check("sources: generated ZPL can be saved separately", Finish(viewer.SaveFileAsync(copy)), true);
+        check("sources: Save As does not drop protection for the import",
+            !Finish(viewer.SaveFileAsync(source)) && File.ReadAllText(source) == original, true);
+        window.Close();
+        Pump(200);
+        designer.ShutDown();
     }
 
     private static void AddText(DesignerViewModel d, string text)

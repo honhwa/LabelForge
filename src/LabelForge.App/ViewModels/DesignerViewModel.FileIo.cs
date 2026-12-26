@@ -103,7 +103,9 @@ public partial class DesignerViewModel
         string lfl = SerializeDocument();
         try
         {
-            await AtomicFile.WriteAllTextAsync(path, lfl);
+            DocumentSources inputs = CurrentFilePath is { } current && FileIdentity.SamePath(path, current)
+                ? _importSources.Including(_csvPath) : Sources;
+            await AtomicFile.WriteAllTextAsync(path, lfl, beforeCommit: () => inputs.CheckDestination(path));
         }
         catch (Exception ex)
         {
@@ -295,6 +297,7 @@ public partial class DesignerViewModel
         if (!_openingImportedBlock)
         {
             CloseImportedFile();
+            _importSources = DocumentSources.Empty;
         }
 
         _restoring = true;
@@ -377,13 +380,14 @@ public partial class DesignerViewModel
     /// given a file path: it came from a .zpl, so saving should ask where the .lfl goes
     /// rather than offering to overwrite the source.
     /// </summary>
-    public void ImportZplDocument(string zpl, string sourceName)
+    public void ImportZplDocument(string zpl, string sourceName, DocumentSources? sources = null)
     {
         // Parsed before anything is remembered, so a file that cannot be read leaves the
         // previous import's strip exactly as it was.
         ZplDocumentImportResult result = ZplDocumentImport.FromZpl(zpl, Document.Dpmm);
         _importedZpl = zpl;
         _importedName = sourceName;
+        _importSources = sources ?? DocumentSources.Empty;
         OpenImportedBlock(result, sourceName);
     }
 
@@ -392,6 +396,8 @@ public partial class DesignerViewModel
     /// without this an import is a one-way door onto whichever the parser picked.</summary>
     private string? _importedZpl;
     private string? _importedName;
+    private DocumentSources _importSources = DocumentSources.Empty;
+    public DocumentSources Sources => _importSources.Including(CurrentFilePath).Including(_csvPath);
 
     /// <summary>The other labels in the imported file, for the picker. Empty when the
     /// file held one, which is when there is nothing to choose between.</summary>

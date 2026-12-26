@@ -2706,6 +2706,27 @@
   <data name="Toolbar.Undo.Tip" xml:space="preserve">
     <value>Desfazer (Ctrl+Z)</value>
   </data>
+  <data name="SaveConflict.Changed" xml:space="preserve">
+    <value>Outro programa alterou este arquivo. Salve uma cópia para manter suas edições. Recarregar descarta suas edições e abre a versão do disco.</value>
+  </data>
+  <data name="SaveConflict.Copy" xml:space="preserve">
+    <value>Salvar uma cópia</value>
+  </data>
+  <data name="SaveConflict.Deleted" xml:space="preserve">
+    <value>O arquivo original não está mais disponível. Salve uma cópia em outro local.</value>
+  </data>
+  <data name="SaveConflict.Encoding" xml:space="preserve">
+    <value>Salvar alteraria a codificação ou removeria a marca de ordem dos bytes. Salve uma cópia em UTF-8 para preservar o original.</value>
+  </data>
+  <data name="SaveConflict.Reload" xml:space="preserve">
+    <value>Recarregar</value>
+  </data>
+  <data name="SaveConflict.Source" xml:space="preserve">
+    <value>Este arquivo é uma das fontes da etiqueta atual. Escolha outro arquivo de saída.</value>
+  </data>
+  <data name="SaveConflict.Title" xml:space="preserve">
+    <value>Não foi possível substituir {0}</value>
+  </data>
   <data name="Unsaved.DontSave" xml:space="preserve">
     <value>Não salvar</value>
   </data>

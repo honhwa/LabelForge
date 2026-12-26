@@ -16,6 +16,12 @@ since that review are available from source. The
   includes hard links. A separate local output is replaced atomically.
   All six collisions and three valid destinations passed the Windows
   command-line check. Omitting `--output` still writes ZPL to stdout.
+- **Local files.** Viewer checks disk contents just before replacement,
+  including edits with the same length and timestamp. Saving a copy,
+  reloading and cancelling were tested separately. Conversion to UTF-8
+  requires a copy. A selected format keeps its source protected through
+  Designer and Viewer. These checks require local paths and cannot lock
+  out concurrent writes by other applications.
 
 ## Changes between the release and the reviewed commit
 

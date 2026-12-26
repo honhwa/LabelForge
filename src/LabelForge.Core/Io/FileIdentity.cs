@@ -7,12 +7,15 @@ namespace LabelForge.Core.Io;
 /// <summary>Checks a proposed destination against an input before replacing a file.</summary>
 public static class FileIdentity
 {
+    public static bool SamePath(string path, string other) =>
+        string.Equals(Path.GetFullPath(path), Path.GetFullPath(other), OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
     public static bool SameFile(string path, string other)
     {
         string first = Path.GetFullPath(path);
         string second = Path.GetFullPath(other);
-        if (string.Equals(first, second, OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        if (SamePath(first, second))
         {
             return true;
         }

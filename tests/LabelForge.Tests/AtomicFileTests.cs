@@ -41,6 +41,35 @@ public sealed class AtomicFileTests : IDisposable
     }
 
     [Fact]
+    public async Task CancellationAfterStagingKeepsTheExistingFile()
+    {
+        string path = Path.Combine(_directory, "original.zpl");
+        File.WriteAllText(path, "old");
+        using var cancellation = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            AtomicFile.WriteAllBytesAsync(path, "edit"u8.ToArray(), cancellation.Token, cancellation.Cancel));
+        Assert.Equal("old", File.ReadAllText(path));
+        Assert.Single(Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task AConflictAfterStagingKeepsTheExternalEditAndRemovesTheTemporaryFile()
+    {
+        string path = Path.Combine(_directory, "original.zpl");
+        File.WriteAllText(path, "old");
+        await Assert.ThrowsAsync<IOException>(() => AtomicFile.WriteAllBytesAsync(path, "edit"u8.ToArray(),
+            beforeCommit: () =>
+            {
+                Assert.Equal(2, Directory.GetFiles(_directory).Length);
+                File.WriteAllText(path, "changed elsewhere");
+                throw new IOException("Conflict");
+            }));
+
+        Assert.Equal("changed elsewhere", File.ReadAllText(path));
+        Assert.Single(Directory.GetFiles(_directory));
+    }
+
+    [Fact]
     public async Task ZplSaveReplacesTheFileWithoutTruncatingExistingReaders()
     {
         string path = Path.Combine(_directory, "original.zpl");

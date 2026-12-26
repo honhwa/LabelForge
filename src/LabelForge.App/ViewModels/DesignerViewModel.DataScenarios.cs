@@ -42,6 +42,7 @@ public sealed class CsvIssueRowViewModel(CsvRowResult row)
 public partial class DesignerViewModel
 {
     private CsvTable? _csvTable;
+    private string? _csvPath;
     private int _csvRecordIndex = -1;
 
     /// <summary>Names of saved test-data presets on the current document.</summary>
@@ -98,7 +99,7 @@ public partial class DesignerViewModel
         try
         {
             CsvTable table = CsvTable.LoadFile(path);
-            return ApplyLoadedCsv(table, Path.GetFileName(path));
+            return ApplyLoadedCsv(table, Path.GetFileName(path), Path.GetFullPath(path));
         }
         catch (Exception ex)
         {
@@ -123,7 +124,7 @@ public partial class DesignerViewModel
         }
     }
 
-    private bool ApplyLoadedCsv(CsvTable table, string sourceName)
+    private bool ApplyLoadedCsv(CsvTable table, string sourceName, string? path = null)
     {
         if (table.Rows.Count == 0)
         {
@@ -133,6 +134,7 @@ public partial class DesignerViewModel
 
         IsCsvPinned = false;
         _csvTable = table;
+        _csvPath = path;
         _csvRecordIndex = 0;
         CsvIssueRows.Clear();
         CsvCheckSummary = string.Empty;
@@ -179,6 +181,7 @@ public partial class DesignerViewModel
     {
         IsCsvPinned = false;
         _csvTable = null;
+        _csvPath = null;
         _csvRecordIndex = -1;
         CsvIssueRows.Clear();
         CsvCheckSummary = string.Empty;

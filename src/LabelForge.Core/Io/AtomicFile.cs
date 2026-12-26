@@ -49,28 +49,35 @@ public static class AtomicFile
         }
     }
 
-    /// <summary>Preserves the exact bytes of a captured job or encoded ZPL.</summary>
-    public static Task WriteAllBytesAsync(string path, byte[] bytes, CancellationToken cancellationToken = default)
+    /// <summary>Preserves the exact bytes of a captured job or encoded ZPL. A guard
+    /// can reject the staged write just before replacement by throwing an exception.</summary>
+    public static Task WriteAllBytesAsync(
+        string path, byte[] bytes, CancellationToken cancellationToken = default, Action? beforeCommit = null)
     {
         ArgumentNullException.ThrowIfNull(bytes);
-        return WriteAsync(path, temporary => File.WriteAllBytesAsync(temporary, bytes, cancellationToken));
+        return WriteAsync(path, temporary => File.WriteAllBytesAsync(temporary, bytes, cancellationToken),
+            cancellationToken, beforeCommit);
     }
 
     /// <inheritdoc cref="WriteAllText"/>
     public static Task WriteAllTextAsync(
-        string path, string contents, CancellationToken cancellationToken = default)
+        string path, string contents, CancellationToken cancellationToken = default, Action? beforeCommit = null)
     {
         ArgumentNullException.ThrowIfNull(contents);
-        return WriteAsync(path, temporary => File.WriteAllTextAsync(temporary, contents, cancellationToken));
+        return WriteAsync(path, temporary => File.WriteAllTextAsync(temporary, contents, cancellationToken),
+            cancellationToken, beforeCommit);
     }
 
-    private static async Task WriteAsync(string path, Func<string, Task> write)
+    private static async Task WriteAsync(
+        string path, Func<string, Task> write, CancellationToken cancellationToken, Action? beforeCommit)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         string temporary = TemporaryFor(path);
         try
         {
             await write(temporary).ConfigureAwait(false);
+            beforeCommit?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
             Commit(temporary, path);
         }
         catch

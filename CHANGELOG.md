@@ -9,6 +9,11 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-25.
 - CLI export rejects an `--output` that points to the project, ZPL source
   or CSV, including hard links on Windows. A failed or cancelled write
   leaves an existing local destination intact.
+- Viewer checks the last opened or saved bytes before replacing a local
+  file. Save a copy or reload if the file changed elsewhere. A conversion
+  to UTF-8 or removal of a byte order mark requires a separate file.
+- Designer and Viewer protect local input files across imports and tab
+  changes. Saving or exporting one format cannot replace its original.
 
 ### Interface languages
 

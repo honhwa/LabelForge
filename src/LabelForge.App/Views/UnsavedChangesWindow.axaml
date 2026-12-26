@@ -10,7 +10,7 @@
 
     <StackPanel Margin="20,18,20,16" Spacing="6">
         <TextBlock Name="QuestionText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
-        <TextBlock Text="{loc:T Unsaved.Warning}"
+        <TextBlock Name="WarningText" Text="{loc:T Unsaved.Warning}"
                    Opacity="0.7" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0">
             <Button Name="SaveButton" Content="{loc:T Common.Save}" MinWidth="88" IsDefault="True"

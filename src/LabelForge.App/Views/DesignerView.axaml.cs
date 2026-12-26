@@ -490,9 +490,7 @@ public partial class DesignerView : UserControl
         try
         {
             byte[] bytes = LabelForge.Core.Templating.CsvBatchEngine.EncodeTemplateCsvUtf8Bom(csv);
-            await using System.IO.Stream stream = await file.OpenWriteAsync();
-            await stream.WriteAsync(bytes);
-            await stream.FlushAsync();
+            await vm.Sources.WriteExportAsync(file, bytes);
             vm.StatusText = Localizer.F("Status.ExportedTemplateCsv", file.Name);
         }
         catch (Exception ex)

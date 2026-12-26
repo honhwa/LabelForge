@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using LabelForge.App.Localization;
+using LabelForge.App.ViewModels;
 
 namespace LabelForge.App.Views;
 
@@ -30,6 +31,17 @@ public partial class UnsavedChangesWindow : Window
         InitializeComponent();
         this.FindControl<TextBlock>("QuestionText")!.Text = Localizer.F("Unsaved.Question", documentName);
         Opened += (_, _) => this.FindControl<Button>("SaveButton")?.Focus();
+    }
+
+    internal UnsavedChangesWindow(string fileName, SaveConflictException conflict)
+        : this(fileName)
+    {
+        this.FindControl<TextBlock>("QuestionText")!.Text = Localizer.F("SaveConflict.Title", fileName);
+        this.FindControl<TextBlock>("WarningText")!.Text = conflict.Message;
+        this.FindControl<Button>("SaveButton")!.Content = Localizer.T("SaveConflict.Copy");
+        var reload = this.FindControl<Button>("DontSaveButton")!;
+        reload.Content = Localizer.T("SaveConflict.Reload");
+        reload.IsVisible = conflict.AllowReload;
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

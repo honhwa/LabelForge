@@ -455,29 +455,59 @@ public partial class ViewerView : UserControl
         };
     }
 
-    private static Task<bool> SaveAsync(ViewerViewModel vm, TopLevel? owner) =>
-        vm.OpenedFilePath is { } path ? vm.SaveFileAsync(path) : SaveFileAsAsync(vm, owner);
-
     private async void OnSaveFileAs(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is { } vm)
         {
-            await SaveFileAsAsync(vm, TopLevel.GetTopLevel(this));
+            await SaveAsync(vm, TopLevel.GetTopLevel(this), saveAs: true);
         }
     }
 
-    private static async Task<bool> SaveFileAsAsync(ViewerViewModel vm, TopLevel? top)
+    private static async Task<bool> SaveAsync(ViewerViewModel vm, TopLevel? owner, bool saveAs = false)
     {
-        if (top is null)
+        if (owner is null)
         {
             return false;
         }
 
+        string? path = saveAs ? null : vm.OpenedFilePath;
+        bool copy = false;
+        while (true)
+        {
+            if (path is null)
+            {
+                var file = await PickSaveFileAsync(vm, owner, copy);
+                if (file is null) return false;
+                path = file.TryGetLocalPath();
+                if (path is null) return await vm.SaveStreamAsync(file.Name, file.OpenWriteAsync);
+            }
+
+            if (await vm.SaveFileAsync(path)) return true;
+            if (vm.SaveConflict is not { } conflict || owner is not Window window) return false;
+
+            var prompt = new UnsavedChangesWindow(System.IO.Path.GetFileName(path), conflict);
+            var answer = await prompt.ShowDialog<UnsavedChangesChoice>(window);
+            if (answer == UnsavedChangesChoice.DontSave && conflict.AllowReload)
+            {
+                // Stay in the editor to review the reloaded version, even during Close or Open.
+                if (vm.OpenFile(path) is not null) vm.StatusText = string.Empty;
+                return false;
+            }
+
+            if (answer != UnsavedChangesChoice.Save) return false;
+            path = null;
+            copy = true;
+        }
+    }
+
+    private static Task<IStorageFile?> PickSaveFileAsync(ViewerViewModel vm, TopLevel top, bool copy)
+    {
         string suggested = string.IsNullOrWhiteSpace(vm.DocumentName)
             ? "label.zpl"
             : System.IO.Path.ChangeExtension(vm.DocumentName, ".zpl");
+        if (copy) suggested = System.IO.Path.GetFileNameWithoutExtension(suggested) + "-copy.zpl";
 
-        IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        return top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = Localizer.T("Picker.SaveZpl"),
             SuggestedFileName = suggested,
@@ -488,15 +518,6 @@ public partial class ViewerView : UserControl
                 FilePickerFileTypes.All,
             ],
         });
-
-        if (file is null)
-        {
-            return false;
-        }
-
-        return file.TryGetLocalPath() is { } path
-            ? await vm.SaveFileAsync(path)
-            : await vm.SaveStreamAsync(file.Name, file.OpenWriteAsync);
     }
 
     private async void OnLoadViewerCsv(object? sender, RoutedEventArgs e)
@@ -563,9 +584,7 @@ public partial class ViewerView : UserControl
         try
         {
             byte[] bytes = LabelForge.Core.Templating.CsvBatchEngine.EncodeTemplateCsvUtf8Bom(csv);
-            await using System.IO.Stream stream = await file.OpenWriteAsync();
-            await stream.WriteAsync(bytes);
-            await stream.FlushAsync();
+            await vm.Sources.WriteExportAsync(file, bytes);
             vm.StatusText = Localizer.F("Status.ExportedTemplateCsv", file.Name);
         }
         catch (Exception ex)
@@ -604,6 +623,7 @@ public partial class ViewerView : UserControl
 
         try
         {
+            DocumentSources sources = vm.Sources;
             byte[] png = await vm.RenderExportPngAsync();
             if (png.Length == 0)
             {
@@ -611,9 +631,7 @@ public partial class ViewerView : UserControl
                 return;
             }
 
-            await using System.IO.Stream stream = await file.OpenWriteAsync();
-            await stream.WriteAsync(png);
-            await stream.FlushAsync();
+            await sources.WriteExportAsync(file, png);
             vm.StatusText = Localizer.F("Status.Exported", file.Name);
         }
         catch (Exception ex)
@@ -652,6 +670,7 @@ public partial class ViewerView : UserControl
 
         try
         {
+            DocumentSources sources = vm.Sources;
             byte[] pdf = await vm.RenderExportPdfAsync();
             if (pdf.Length == 0)
             {
@@ -659,9 +678,7 @@ public partial class ViewerView : UserControl
                 return;
             }
 
-            await using System.IO.Stream stream = await file.OpenWriteAsync();
-            await stream.WriteAsync(pdf);
-            await stream.FlushAsync();
+            await sources.WriteExportAsync(file, pdf);
             vm.StatusText = Localizer.F("Status.Exported", file.Name);
         }
         catch (Exception ex)
@@ -801,14 +818,7 @@ public partial class ViewerView : UserControl
 
         try
         {
-            if (file.TryGetLocalPath() is { } path)
-            {
-                await LabelForge.Core.Io.AtomicFile.WriteAllBytesAsync(path, job.RawBytes);
-            }
-            else
-            {
-                await ViewerViewModel.WriteStreamAsync(file.OpenWriteAsync, job.RawBytes);
-            }
+            await (ViewModel?.Sources ?? DocumentSources.Empty).WriteExportAsync(file, job.RawBytes);
 
             if (ViewModel is { } vm)
             {
