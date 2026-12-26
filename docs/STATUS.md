@@ -1,6 +1,7 @@
 # Project status
 
-Reviewed 2026-12-25. This page describes two specific revisions. The
+The 2026-12-25 review compared the revisions below. Corrections on `main`
+since that review are available from source. The
 [roadmap](ROADMAP.md) lists open work and acceptance checks.
 
 | Revision | What to expect |
@@ -8,7 +9,15 @@ Reviewed 2026-12-25. This page describes two specific revisions. The
 | [Published Windows release v0.10.0](https://github.com/HenriqueRicieri/LabelForge/releases/tag/v0.10.0) ([`64ea96a`](https://github.com/HenriqueRicieri/LabelForge/commit/64ea96a2fbb4c261418a08620566ee29792ff7b8)) | English UI, visual label design, offline ZPL preview and comparison, CSV batches, Windows installer and portable package with the MCP server. |
 | [Reviewed main at `20ad488`](https://github.com/HenriqueRicieri/LabelForge/compare/v0.10.0...20ad488) | 19 commits after the tag. The changes below are available from source. The published installer predates them. |
 
-## Changes since the release
+## Corrections on main
+
+- **CLI export.** Using the project, template or CSV as `--output` now
+  returns exit code 2 without changing either input. On Windows this
+  includes hard links. A separate local output is replaced atomically.
+  All six collisions and three valid destinations passed the Windows
+  command-line check. Omitting `--output` still writes ZPL to stdout.
+
+## Changes between the release and the reviewed commit
 
 - **Interface.** `View > Language` offers English, Brazilian Portuguese and
   Spanish. The classic Designer is the default. Set `LABELFORGE_HYBRID=1`
@@ -38,6 +47,7 @@ See the [feature reference](FEATURES.md) for workflows and the
 The following issues were reproduced with synthetic data in builds from both
 the tag and the reviewed source. These checks used disposable files and a
 local TCP receiver. They did not test the distributed installer or a printer.
+For fixes after `20ad488` see [corrections on main](#corrections-on-main).
 
 | Surface | Observed behavior | Precaution |
 | --- | --- | --- |

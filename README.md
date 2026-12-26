@@ -91,7 +91,7 @@ See [Project status](docs/STATUS.md) for verified revisions and known issues, th
 
 ## Command-line printing and batch export
 
-**Use a separate output file.** If `--output` points to the input project, ZPL template or CSV, export can overwrite it and still return success.
+**Use a separate output file.** In `v0.10.0`, export can overwrite an input and still report success. On `main`, an `--output` pointing to the project, template or CSV returns exit code 2. A separate local output is replaced atomically. Omit `--output` to write ZPL to stdout.
 
 LabelForge runs headless for scripted printing and CSV batch jobs. It validates CSV rows before writing or sending ZPL.
 

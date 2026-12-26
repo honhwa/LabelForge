@@ -189,7 +189,16 @@ public static class BatchCli
             {
                 if (!string.IsNullOrEmpty(options.OutputPath))
                 {
-                    await File.WriteAllBytesAsync(options.OutputPath, job, cancellationToken)
+                    string output = Path.GetFullPath(options.OutputPath);
+                    if (FileIdentity.SameFile(output, options.InputPath) ||
+                        (!string.IsNullOrEmpty(options.DataPath) && FileIdentity.SameFile(output, options.DataPath)))
+                    {
+                        await stderr.WriteLineAsync("--output must be a different file from the input and --data CSV.")
+                            .ConfigureAwait(false);
+                        return CliExitCode.BadInput;
+                    }
+
+                    await AtomicFile.WriteAllBytesAsync(output, job, cancellationToken)
                         .ConfigureAwait(false);
                     await stdout.WriteLineAsync($"Exported {labelCount} label(s) to {options.OutputPath}.").ConfigureAwait(false);
                 }
@@ -372,6 +381,7 @@ public static class BatchCli
         writer.WriteLine("Usage:");
         writer.WriteLine("  LabelForge.App print <file.lfl|file.zpl> --printer <tcp:host[:port]|queue> [--data values.csv] [--copies n]");
         writer.WriteLine("  LabelForge.App export <file.lfl|file.zpl> [--data values.csv] [--copies n] [--output out.zpl]");
+        writer.WriteLine("  Choose an --output distinct from all inputs, or omit it to write ZPL to stdout.");
         writer.WriteLine();
         writer.WriteLine("Exit codes: 0 ok, 1 bad arguments, 2 bad input, 3 bad CSV/data, 4 printer error.");
     }

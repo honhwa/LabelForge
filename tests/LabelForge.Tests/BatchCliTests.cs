@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
@@ -154,6 +155,109 @@ public sealed class BatchCliTests : IDisposable
             stderr,
             windowsQueueSender: (_, _) => throw new InvalidOperationException("Offline"));
         Assert.Equal(CliExitCode.PrinterError, printerFail);
+    }
+
+    [Theory]
+    [InlineData("project")]
+    [InlineData("template")]
+    [InlineData("data")]
+    [InlineData("relative")]
+    [InlineData("case")]
+    [InlineData("template-link")]
+    [InlineData("data-link")]
+    public async Task Export_RejectsTheInputOrCsvEvenByAnotherName(string destination)
+    {
+        if (destination is "case" or "template-link" or "data-link" && !OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string input = destination == "project" ? WriteSampleTemplateLfl()
+            : WriteFile("template.zpl", "^XA^FD##PRODUCT##^FS^XZ");
+        string data = WriteFile("rows.csv", "PRODUCT,EAN\nMilk,789123456789\n");
+        byte[] original = File.ReadAllBytes(input);
+        byte[] rows = File.ReadAllBytes(data);
+        string output = destination switch
+        {
+            "data" => data,
+            "relative" => Path.Combine(Path.GetRelativePath(Environment.CurrentDirectory, _tempDir),
+                "out", "..", "template.zpl"),
+            "case" => Path.Combine(_tempDir, "TEMPLATE.ZPL"),
+            "template-link" or "data-link" => Path.Combine(_tempDir, "alias.zpl"),
+            _ => input,
+        };
+        if (destination is "template-link" or "data-link")
+        {
+            Assert.True(CreateHardLink(output, destination == "data-link" ? data : input, IntPtr.Zero),
+                $"Could not create hard link: {Marshal.GetLastWin32Error()}");
+        }
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        int exit = await BatchCli.RunAsync(["export", input, "--data", data, "--output", output], stdout, stderr);
+
+        Assert.Equal(original, File.ReadAllBytes(input));
+        Assert.Equal(rows, File.ReadAllBytes(data));
+        Assert.Equal(CliExitCode.BadInput, exit);
+        Assert.Empty(stdout.ToString());
+        Assert.Contains("--output", stderr.ToString(), StringComparison.Ordinal);
+        Assert.Equal(destination is "template-link" or "data-link" ? 3 : 2, Directory.GetFiles(_tempDir).Length);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool CreateHardLink(string newName, string existingName, IntPtr securityAttributes);
+
+    [Fact]
+    public async Task Export_ReplacesADistinctDestinationWithoutTruncatingAnOpenReader()
+    {
+        string input = WriteFile("label.zpl", "^XA^FD##PRODUCT##^FS^XZ");
+        string data = WriteFile("rows.csv", "PRODUCT\nMilk\n");
+        string directory = Directory.CreateDirectory(Path.Combine(_tempDir, "out")).FullName;
+        string output = Path.Combine(directory, "label.zpl");
+        await File.WriteAllBytesAsync(output, [0xff, 0x00]);
+        using var reader = File.Open(output, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+        int exit = await BatchCli.RunAsync(["export", input, "-d", data, "-o", output], TextWriter.Null, TextWriter.Null);
+
+        Assert.Equal(CliExitCode.Ok, exit);
+        Assert.Equal("^XA^FDMilk^FS^XZ", ZplTextFile.ReadFile(output).Text.TrimEnd());
+        Assert.Equal(0xff, reader.ReadByte());
+        Assert.Single(Directory.GetFiles(directory));
+        Assert.Contains("##PRODUCT##", ZplTextFile.ReadFile(input).Text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Export_FailureOrCancellationKeepsTheExistingOutput(bool cancel)
+    {
+        if (!cancel && !OperatingSystem.IsWindows()) return;
+        string input = WriteFile("label.zpl", "^XA^FDnew^FS^XZ");
+        string output = WriteFile("old.zpl", "previous job");
+        byte[] original = File.ReadAllBytes(output);
+        // Allow truncation but deny replacement, so a failed commit must discard the temporary file.
+        using var reader = cancel ? null : File.Open(output, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var stdout = new StringWriter();
+        int exit = await BatchCli.RunAsync(["export", input, "-o", output], stdout, TextWriter.Null,
+            cancellationToken: new CancellationToken(cancel));
+
+        Assert.Equal(CliExitCode.BadInput, exit);
+        Assert.Empty(stdout.ToString());
+        Assert.Equal(original, File.ReadAllBytes(output));
+        Assert.Equal(2, Directory.GetFiles(_tempDir).Length);
+    }
+
+    [Fact]
+    public async Task Export_WithoutOutputWritesOnlyZplToStdout()
+    {
+        const string zpl = "^XA^FDok^FS^XZ";
+        string input = WriteFile("label.zpl", zpl);
+        var stdout = new StringWriter();
+        int exit = await BatchCli.RunAsync(["export", input], stdout, TextWriter.Null);
+
+        Assert.Equal(CliExitCode.Ok, exit);
+        Assert.Equal(zpl, stdout.ToString());
+        Assert.Single(Directory.GetFiles(_tempDir));
     }
 
     [Fact]

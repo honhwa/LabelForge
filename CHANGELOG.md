@@ -4,6 +4,12 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-25.
 
 ## Unreleased
 
+### File protection
+
+- CLI export rejects an `--output` that points to the project, ZPL source
+  or CSV, including hard links on Windows. A failed or cancelled write
+  leaves an existing local destination intact.
+
 ### Interface languages
 
 - Choose English, Brazilian Portuguese or Spanish under `View > Language`.

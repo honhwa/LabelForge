@@ -11,10 +11,10 @@ format, a stale CSV row or an incorrect batch total.
 
 Each fix starts with a failing regression using disposable files or a local
 receiver. Check the resulting file or bytes at the destination.
+Completed work moves to [changes on main](STATUS.md#corrections-on-main).
 
 | Order | Change | Acceptance check |
 | --- | --- | --- |
-| 1 | Protect input files | CLI export rejects an output that identifies the project, ZPL source or data file, including equivalent Windows paths. Inputs stay byte-for-byte intact on failure. Export to a distinct destination still works. |
 | 2 | Protect edits and imported originals | Viewer detects an external change before saving and offers reload or save a copy. Exporting one format from a multi-format import leaves the full original intact. Cancel preserves edits. |
 | 3 | Separate templates, CSV data and received jobs | Switching documents clears stale data unless reuse is explicit and compatible. Captures and history stay literal by default. Review every format before sending. Flag missing fields, distinguish samples from real data and show an unknown quantity when needed. Verify the reviewed destination, total and bytes together. |
 | 4 | Preserve values in hex-escaped fields | With `^FH_`, a literal `LOTE_41` survives filling, rendering and decoding. Cover custom indicators, accents, existing escapes and marker boundaries in Viewer, Designer test print and both CLI batch paths. |
